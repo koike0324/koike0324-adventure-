@@ -942,6 +942,14 @@
         html.mobile-layout #use-grenade-button {
             right: calc(var(--hud-fire) + 2 * var(--hud-edge) + 2 * var(--hud-small) + 3 * var(--hud-control-gap) + clamp(34px, 6vmin, 44px)) !important;
         }
+        /* Adventureでは生成後も含め、ユーティリティ操作ボタンを常に完全非表示 */
+        html body #use-smoke-button,
+        html body #use-grenade-button {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            pointer-events: none !important;
+        }
         html.mobile-layout #role-skill-button {
             position: fixed !important;
             top: auto !important;
