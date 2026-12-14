@@ -1947,6 +1947,7 @@
         const adventureBeaconMeshes = [];
         const adventureGuideGroup = new THREE.Group();
         const adventureGuidePosition = {x:0,z:-10};
+        let ariaAttackTimer = 1.0;
         adventureGuideGroup.position.set(adventureGuidePosition.x, getGroundHeightAt(adventureGuidePosition.x, adventureGuidePosition.z), adventureGuidePosition.z);
         const guideBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.48,1.25,10), new THREE.MeshStandardMaterial({color:0x315d78,roughness:0.8}));
         guideBody.position.y = 0.95;
@@ -5287,6 +5288,43 @@
             }
 
             updateDummies(delta);
+            // アリアは戦闘中にプレイヤーへ同行し、近くの敵を援護射撃する。
+            if (adventureMode && chapterOneRoadEncounterStarted) {
+                const roadEnemies = dummies.filter(d => d.isRoadGuard && d.isAlive);
+                if (roadEnemies.length) {
+                    const followX = playerPos.x - Math.sin(yaw) * 2.8;
+                    const followZ = playerPos.z + Math.cos(yaw) * 2.8;
+                    const dxFollow = followX - adventureGuideGroup.position.x;
+                    const dzFollow = followZ - adventureGuideGroup.position.z;
+                    const followDistance = Math.hypot(dxFollow,dzFollow);
+                    if (followDistance > 1.4) {
+                        const step = Math.min(followDistance, delta * 3.2);
+                        adventureGuideGroup.position.x += dxFollow/followDistance*step;
+                        adventureGuideGroup.position.z += dzFollow/followDistance*step;
+                        adventureGuideGroup.position.y = getGroundHeightAt(adventureGuideGroup.position.x,adventureGuideGroup.position.z);
+                    }
+                    const target = roadEnemies.sort((a,b)=>
+                        Math.hypot(a.group.position.x-adventureGuideGroup.position.x,a.group.position.z-adventureGuideGroup.position.z) -
+                        Math.hypot(b.group.position.x-adventureGuideGroup.position.x,b.group.position.z-adventureGuideGroup.position.z)
+                    )[0];
+                    const tx=target.group.position.x-adventureGuideGroup.position.x;
+                    const tz=target.group.position.z-adventureGuideGroup.position.z;
+                    adventureGuideGroup.rotation.y=Math.atan2(tx,tz);
+                    ariaAttackTimer=Math.max(0,ariaAttackTimer-delta);
+                    if (Math.hypot(tx,tz)<22 && ariaAttackTimer<=0) {
+                        target.health=Math.max(0,target.health-12);
+                        target.hitFlashTimer=target.hitFlashDuration;
+                        ariaAttackTimer=1.8;
+                        if(target.health<=0){target.isAlive=false;target.respawnTimer=Infinity;target.group.visible=false;}
+                        showRoleSkillNotice('アリアが敵を援護攻撃！');
+                    }
+                } else {
+                    chapterOneRoadEncounterStarted=false;
+                    adventureGuideGroup.position.set(adventureGuidePosition.x,getGroundHeightAt(adventureGuidePosition.x,adventureGuidePosition.z),adventureGuidePosition.z);
+                    adventureGuideGroup.rotation.set(0,0,0);
+                    showRoleSkillNotice('アリア「よし、道は安全になったわ。街へ向かいましょう！」');
+                }
+            }
             if (adventureMode) {
                 const guideDistance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 adventureGuideGroup.visible = true;
