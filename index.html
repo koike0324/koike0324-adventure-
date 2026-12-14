@@ -1333,7 +1333,73 @@
         floor.receiveShadow=true;
         scene.add(floor);
 
-        function getGroundHeightAt(x,z) { return 0; }
+        // 第1章周辺は緩やかな起伏を持つ地形にする。拠点・倉庫・道は平坦に保つ。
+        function chapterOneSmoothstep(edge0,edge1,value) {
+            const t=Math.max(0,Math.min(1,(value-edge0)/(edge1-edge0)));
+            return t*t*(3-2*t);
+        }
+        function chapterOneDistanceToSegment(px,pz,ax,az,bx,bz) {
+            const dx=bx-ax,dz=bz-az;
+            const lengthSq=dx*dx+dz*dz;
+            const t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/lengthSq));
+            return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));
+        }
+        function getGroundHeightAt(x,z) {
+            if(x < -105 || x > 125 || z < -105 || z > 125) return 0;
+            // 倉庫内部は床スラブの天面に合わせた一定の高さにする。
+            if(x>29.5 && x<46.5 && z>23.5 && z<36.5) return 0.355;
+            const mound=(cx,cz,height,sx,sz)=>height*Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2)*1.25);
+            let height =
+                mound(-42,24,2.7,22,22) +
+                mound(10,68,3.1,25,24) +
+                mound(84,8,2.5,23,21) +
+                mound(-66,-52,1.9,24,22);
+            const campDistance=Math.hypot(x,z+8);
+            const warehouseDistance=Math.hypot(x-38,z-30);
+            const pathDistance=chapterOneDistanceToSegment(x,z,0,-8,38,23);
+            const flatFactor =
+                chapterOneSmoothstep(10,24,campDistance) *
+                chapterOneSmoothstep(9,19,warehouseDistance) *
+                chapterOneSmoothstep(2.8,8,pathDistance);
+            return height*flatFactor;
+        }
+        // 高さ関数と同じ値で地形メッシュを生成し、見た目と足元判定を一致させる。
+        const chapterTerrainGeometry=new THREE.BufferGeometry();
+        const chapterTerrainPositions=[],chapterTerrainColors=[],chapterTerrainIndices=[];
+        const terrainMinX=-105,terrainMaxX=125,terrainMinZ=-105,terrainMaxZ=125,terrainSegments=92;
+        for(let iz=0;iz<=terrainSegments;iz++){
+            const z=terrainMinZ+(terrainMaxZ-terrainMinZ)*iz/terrainSegments;
+            for(let ix=0;ix<=terrainSegments;ix++){
+                const x=terrainMinX+(terrainMaxX-terrainMinX)*ix/terrainSegments;
+                const h=getGroundHeightAt(x,z);
+                chapterTerrainPositions.push(x,h+0.035,z);
+                const grass=new THREE.Color(0x78945a);
+                const dryGrass=new THREE.Color(0x9b9567);
+                const rockTint=new THREE.Color(0x77776d);
+                grass.lerp(dryGrass,Math.max(0,Math.min(0.55,h/5)));
+                if(h>1.8) grass.lerp(rockTint,Math.min(0.42,(h-1.8)*0.18));
+                chapterTerrainColors.push(grass.r,grass.g,grass.b);
+            }
+        }
+        for(let iz=0;iz<terrainSegments;iz++){
+            for(let ix=0;ix<terrainSegments;ix++){
+                const a=iz*(terrainSegments+1)+ix,b=a+1,c=a+terrainSegments+1,d=c+1;
+                const cellX=(terrainMinX+(terrainMaxX-terrainMinX)*(ix+0.5)/terrainSegments);
+                const cellZ=(terrainMinZ+(terrainMaxZ-terrainMinZ)*(iz+0.5)/terrainSegments);
+                // 倉庫の床面は別メッシュに任せ、地形メッシュとの重なりを作らない。
+                if(cellX>29 && cellX<47 && cellZ>23 && cellZ<37) continue;
+                chapterTerrainIndices.push(a,c,b,b,c,d);
+            }
+        }
+        chapterTerrainGeometry.setAttribute('position',new THREE.Float32BufferAttribute(chapterTerrainPositions,3));
+        chapterTerrainGeometry.setAttribute('color',new THREE.Float32BufferAttribute(chapterTerrainColors,3));
+        chapterTerrainGeometry.setIndex(chapterTerrainIndices);
+        chapterTerrainGeometry.computeVertexNormals();
+        const chapterTerrain=new THREE.Mesh(chapterTerrainGeometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}));
+        chapterTerrain.receiveShadow=true;
+        chapterTerrain.userData.blocksShots=false;
+        scene.add(chapterTerrain);
+
         function addBox(x,z,w,h,d,mat,isInterior=false) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
             mesh.position.set(x,h/2,z);
@@ -1640,6 +1706,41 @@
         treeTrunks.castShadow = true;
         treeLeaves.castShadow = true;
         scene.add(treeTrunks,treeLeaves);
+
+        // 第1章の倉庫周辺に小さな森を追加。木の幹は移動・射線の障害物として登録する。
+        const chapterForestTrunkGeometry=new THREE.CylinderGeometry(0.24,0.38,3.8,7);
+        const chapterForestLeafGeometry=new THREE.ConeGeometry(2.35,5.6,7);
+        const chapterForestTrunks=new THREE.InstancedMesh(chapterForestTrunkGeometry,treeTrunkMaterial,22);
+        const chapterForestLeaves=new THREE.InstancedMesh(chapterForestLeafGeometry,treeLeafMaterial,22);
+        let chapterForestCount=0;
+        const chapterForestPositions=[
+            [62,8],[72,8],[84,10],[96,14],
+            [60,20],[72,22],[86,24],[99,29],
+            [60,43],[73,45],[88,47],[101,50],
+            [66,62],[80,65],[94,68],[108,67],
+            [54,56],[110,42],[106,8],[78,2],[92,58],[116,57]
+        ];
+        for(const [x,z] of chapterForestPositions){
+            const ground=getGroundHeightAt(x,z);
+            const scale=0.82+((chapterForestCount%4)*0.09);
+            treeDummy.position.set(x,ground+1.9*scale,z);
+            treeDummy.rotation.set(0,(chapterForestCount*0.71)%Math.PI,0);
+            treeDummy.scale.setScalar(scale); treeDummy.updateMatrix();
+            chapterForestTrunks.setMatrixAt(chapterForestCount,treeDummy.matrix);
+            treeDummy.position.set(x,ground+4.45*scale,z);
+            treeDummy.updateMatrix();
+            chapterForestLeaves.setMatrixAt(chapterForestCount,treeDummy.matrix);
+            colliders.push({minX:x-0.48*scale,maxX:x+0.48*scale,minZ:z-0.48*scale,maxZ:z+0.48*scale,width:0.96*scale,depth:0.96*scale,minY:ground,height:3.8*scale});
+            chapterForestCount++;
+        }
+        chapterForestTrunks.count=chapterForestCount;
+        chapterForestLeaves.count=chapterForestCount;
+        chapterForestTrunks.instanceMatrix.needsUpdate=true;
+        chapterForestLeaves.instanceMatrix.needsUpdate=true;
+        chapterForestTrunks.userData.blocksShots=true;
+        chapterForestTrunks.castShadow=true;
+        chapterForestLeaves.castShadow=true;
+        scene.add(chapterForestTrunks,chapterForestLeaves);
 
         // 森の外れの小さな集落。建物の中にも入れる既存の壁構造を利用。
         addBuilding(300,270,13,11,6,plasterMat);
@@ -2009,6 +2110,46 @@
         adventureGuideGroup.add(guideMarker);
         scene.add(adventureGuideGroup);
 
+        // ホープの小さな居住区：テント、焚き火、物資箱で拠点らしさを出す。
+        const campCanvasMat=new THREE.MeshStandardMaterial({color:0x9b7650,roughness:0.95});
+        const campCanvasAltMat=new THREE.MeshStandardMaterial({color:0x566d68,roughness:0.95});
+        const campWoodMat=new THREE.MeshStandardMaterial({color:0x594333,roughness:0.92});
+        function addCampTent(x,z,material) {
+            const tent=new THREE.Mesh(new THREE.ConeGeometry(3.2,3.5,4),material);
+            tent.position.set(x,1.75+getGroundHeightAt(x,z),z);
+            tent.rotation.y=Math.PI/4;
+            tent.castShadow=true; tent.receiveShadow=true; tent.userData.blocksShots=true;
+            scene.add(tent);
+            colliders.push({minX:x-2.1,maxX:x+2.1,minZ:z-2.1,maxZ:z+2.1,minY:getGroundHeightAt(x,z),height:2.8,width:4.2,depth:4.2});
+        }
+        addCampTent(-10,-8,campCanvasMat);
+        addCampTent(11,-19,campCanvasAltMat);
+        const campfireBase=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.6,0.22,12),new THREE.MeshStandardMaterial({color:0x55514a,roughness:1}));
+        campfireBase.position.set(10,0.11,-14); scene.add(campfireBase);
+        const campfireGlow=new THREE.Mesh(new THREE.ConeGeometry(0.55,1.45,7),new THREE.MeshStandardMaterial({color:0xff8b32,emissive:0xd94a0a,emissiveIntensity:1.2,roughness:0.6}));
+        campfireGlow.position.set(10,0.92,-14); campfireGlow.userData.blocksShots=false; scene.add(campfireGlow);
+        for(let i=0;i<8;i++){
+            const angle=i*Math.PI/4;
+            const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(0.32,0),new THREE.MeshStandardMaterial({color:0x77736b,roughness:1}));
+            stone.position.set(10+Math.cos(angle)*1.35,0.22,-14+Math.sin(angle)*1.35);
+            stone.scale.set(1,0.7,1); stone.userData.blocksShots=true; scene.add(stone);
+            colliders.push({minX:stone.position.x-0.28,maxX:stone.position.x+0.28,minZ:stone.position.z-0.28,maxZ:stone.position.z+0.28,minY:0,height:0.55,width:0.56,depth:0.56});
+        }
+        for(const cratePos of [[-6,-19],[-8,-23],[-4,-24]]){
+            const crate=new THREE.Mesh(new THREE.BoxGeometry(1.25,1.1,1.25),campWoodMat);
+            crate.position.set(cratePos[0],0.55,cratePos[1]); crate.castShadow=true; crate.receiveShadow=true; crate.userData.blocksShots=true; scene.add(crate);
+            colliders.push({minX:cratePos[0]-0.625,maxX:cratePos[0]+0.625,minZ:cratePos[1]-0.625,maxZ:cratePos[1]+0.625,minY:0,height:1.1,width:1.25,depth:1.25});
+        }
+        const chapterPathMat=new THREE.MeshStandardMaterial({color:0x9b8a69,roughness:1});
+        const campToWarehousePath=new THREE.Mesh(new THREE.PlaneGeometry(49,5),chapterPathMat);
+        campToWarehousePath.rotation.set(-Math.PI/2,-0.684,0);
+        campToWarehousePath.position.set(19,0.055,7.5);
+        campToWarehousePath.receiveShadow=true; campToWarehousePath.userData.blocksShots=false; scene.add(campToWarehousePath);
+        const warehouseToForestPath=new THREE.Mesh(new THREE.PlaneGeometry(38,3.8),chapterPathMat);
+        warehouseToForestPath.rotation.set(-Math.PI/2,-Math.PI/4,0);
+        warehouseToForestPath.position.set(57,0.055,48);
+        warehouseToForestPath.receiveShadow=true; warehouseToForestPath.userData.blocksShots=false; scene.add(warehouseToForestPath);
+
         // 第1章「新しい生活」：森のそばの古い倉庫と通信部品を配置する。
         const warehouseGroup = new THREE.Group();
         const warehouseMetal = new THREE.MeshStandardMaterial({color:0x596b72,metalness:0.55,roughness:0.72});
@@ -2016,21 +2157,31 @@
         const warehouseX = 38, warehouseZ = 30;
         const warehouseBaseY = getGroundHeightAt(warehouseX,warehouseZ);
         const warehouseFloor = new THREE.Mesh(new THREE.BoxGeometry(18,0.35,14),warehouseDark);
-        warehouseFloor.position.set(warehouseX,warehouseBaseY+0.18,warehouseZ); warehouseGroup.add(warehouseFloor);
+        warehouseFloor.position.set(warehouseX,warehouseBaseY-0.175,warehouseZ); warehouseFloor.receiveShadow=true; warehouseGroup.add(warehouseFloor);
         const warehouseRoof = new THREE.Mesh(new THREE.BoxGeometry(18,0.45,14),warehouseMetal);
-        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
+        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseRoof.userData.blocksShots=true; warehouseGroup.add(warehouseRoof);
         for (const wall of [
             {x:warehouseX-9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
             {x:warehouseX+9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
-            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ-7,w:18,h:5.2,d:0.45},
-            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45},
-            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45}
+            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ-7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ-7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ+7,w:18,h:5.2,d:0.45}
         ]) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(wall.w,wall.h,wall.d),warehouseMetal);
-            mesh.position.set(wall.x,wall.y,wall.z); warehouseGroup.add(mesh);
+            mesh.position.set(wall.x,wall.y,wall.z); mesh.userData.blocksShots=true; warehouseGroup.add(mesh);
         }
         const warehouseSign=new THREE.Mesh(new THREE.BoxGeometry(5,0.9,0.18),new THREE.MeshStandardMaterial({color:0xb18a43,emissive:0x493414}));
         warehouseSign.position.set(warehouseX,warehouseBaseY+4.35,warehouseZ+7.25); warehouseGroup.add(warehouseSign);
+        // 倉庫の壁は見た目だけでなく、プレイヤーと弾を止める衝突判定を持つ。
+        for(const wall of [
+            {x:warehouseX-9,z:warehouseZ,w:0.45,d:14},
+            {x:warehouseX+9,z:warehouseZ,w:0.45,d:14},
+            {x:warehouseX-5.2,z:warehouseZ-7,w:7.6,d:0.45},
+            {x:warehouseX+5.2,z:warehouseZ-7,w:7.6,d:0.45},
+            {x:warehouseX,z:warehouseZ+7,w:18,d:0.45}
+        ]){
+            colliders.push({minX:wall.x-wall.w/2,maxX:wall.x+wall.w/2,minZ:wall.z-wall.d/2,maxZ:wall.z+wall.d/2,minY:warehouseBaseY,height:5.2,width:wall.w,depth:wall.d});
+        }
         scene.add(warehouseGroup);
         [{x:34,z:27},{x:42,z:27},{x:38,z:34}].forEach((pos,index)=>{
             const part=new THREE.Group();
@@ -2047,6 +2198,7 @@
         const consoleScreen=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.55,0.08),new THREE.MeshStandardMaterial({color:0x174f5b,emissive:0x087c9a,emissiveIntensity:0.8}));
         consoleScreen.position.set(0,1.25,0.48); chapterOneRepairConsole.add(consoleScreen);
         chapterOneRepairConsole.position.set(3.4,getGroundHeightAt(3.4,-8),-8); scene.add(chapterOneRepairConsole);
+        colliders.push({minX:2.7,maxX:4.1,minZ:-8.48,maxZ:-7.52,minY:getGroundHeightAt(3.4,-8),height:1.5,width:1.4,depth:0.96});
 
         for (let i = 0; i < 3; i++) {
             let pos = findOpenPosition(2);
@@ -2397,8 +2549,21 @@
         const mapY = z => (DUMMY_BOUNDS.maxZ - z) * MINIMAP_SCALE + MINIMAP_OFFSET_Y;
 
         function updateMinimap() {
-            minimapCtx.fillStyle = '#2a2a2a';
+            const adventureMap=!!adventureMode;
+            const chapterMapBounds={minX:-100,maxX:125,minZ:-105,maxZ:125};
+            const chapterMapScale=150/Math.max(chapterMapBounds.maxX-chapterMapBounds.minX,chapterMapBounds.maxZ-chapterMapBounds.minZ);
+            const drawX=x=>adventureMap?(x-chapterMapBounds.minX)*chapterMapScale:mapX(x);
+            const drawY=z=>adventureMap?(chapterMapBounds.maxZ-z)*chapterMapScale:mapY(z);
+            minimapCtx.fillStyle = adventureMap ? '#55734a' : '#2a2a2a';
             minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            if(adventureMap){
+                minimapCtx.fillStyle='#315c39';
+                minimapCtx.fillRect(drawX(55),drawY(72),drawX(120)-drawX(55),drawY(0)-drawY(72));
+                minimapCtx.strokeStyle='#b39a70'; minimapCtx.lineWidth=3;
+                minimapCtx.beginPath(); minimapCtx.moveTo(drawX(0),drawY(-8)); minimapCtx.lineTo(drawX(38),drawY(30)); minimapCtx.lineTo(drawX(76),drawY(68)); minimapCtx.stroke();
+                minimapCtx.fillStyle='#9b8a69'; minimapCtx.fillRect(drawX(29),drawY(37),18*chapterMapScale,14*chapterMapScale);
+                minimapCtx.fillStyle='#8c744f'; minimapCtx.fillRect(drawX(-13),drawY(-25),26*chapterMapScale,20*chapterMapScale);
+            }
 
             minimapCtx.strokeStyle = '#444444';
             minimapCtx.lineWidth = 0.5;
@@ -2409,18 +2574,27 @@
                 minimapCtx.stroke();
             }
 
-            minimapCtx.fillStyle = '#8b7d72';
+            minimapCtx.fillStyle = adventureMap ? '#6d695c' : '#8b7d72';
             for(const c of colliders) {
-                const px = mapX(c.minX);
-                const py = mapY(c.maxZ);
-                const pw = (c.maxX - c.minX) * MINIMAP_SCALE;
-                const ph = (c.maxZ - c.minZ) * MINIMAP_SCALE;
+                if(adventureMap && (c.maxX<chapterMapBounds.minX || c.minX>chapterMapBounds.maxX || c.maxZ<chapterMapBounds.minZ || c.minZ>chapterMapBounds.maxZ)) continue;
+                const px = drawX(c.minX);
+                const py = drawY(c.maxZ);
+                const pw = (c.maxX - c.minX) * (adventureMap?chapterMapScale:MINIMAP_SCALE);
+                const ph = (c.maxZ - c.minZ) * (adventureMap?chapterMapScale:MINIMAP_SCALE);
                 minimapCtx.fillRect(px, py, pw, ph);
+            }
+            if(adventureMap){
+                minimapCtx.fillStyle='#ffd45e';
+                minimapCtx.beginPath(); minimapCtx.arc(drawX(adventureGuidePosition.x),drawY(adventureGuidePosition.z),3.5,0,Math.PI*2); minimapCtx.fill();
+                minimapCtx.strokeStyle='#e6d4a5'; minimapCtx.lineWidth=1.5; minimapCtx.strokeRect(drawX(warehouseX),drawY(warehouseZ+7),18*chapterMapScale,14*chapterMapScale);
+                minimapCtx.fillStyle='#54dfff'; minimapCtx.fillRect(drawX(3.4)-2,drawY(-8)-2,4,4);
+                minimapCtx.fillStyle='#ffdf76';
+                for(const part of chapterOneParts){if(part.visible){minimapCtx.beginPath();minimapCtx.arc(drawX(part.position.x),drawY(part.position.z),2.5,0,Math.PI*2);minimapCtx.fill();}}
             }
 
             // プレイヤーを進行方向が分かるブーメラン型で表示
-            const playerPx = mapX(playerPos.x);
-            const playerPy = mapY(playerPos.z);
+            const playerPx = drawX(playerPos.x);
+            const playerPy = drawY(playerPos.z);
             minimapCtx.save();
             minimapCtx.translate(playerPx, playerPy);
             // yawの前方ベクトルをミニマップの上下左右に正しく変換
@@ -3197,6 +3371,42 @@
             }
             return { x: px, z: pz };
         }
+
+        // 第1章マップの足場・倉庫壁・出入口・操作地点を同じ衝突関数で検査する。
+        function validateChapterOneMapCollision() {
+            const radius=0.42;
+            const safe=(x,z)=>!checkCollision(x,z,radius,getGroundHeightAt(x,z),getGroundHeightAt(x,z)+1.8);
+            const blocked=(x,z)=>checkCollision(x,z,radius,getGroundHeightAt(x,z),getGroundHeightAt(x,z)+1.8);
+            const pathSamples=[];
+            for(let i=0;i<=12;i++){
+                const t=i/12;
+                pathSamples.push(safe(38*t,-8+31*t));
+            }
+            const checks=[
+                {name:'player spawn',passed:safe(0,-14)},
+                {name:'Aria interaction area',passed:safe(0,-8)},
+                {name:'warehouse doorway',passed:safe(38,23)},
+                {name:'warehouse wall blocks movement',passed:blocked(29,30)},
+                {name:'console approach area',passed:safe(3.4,-11)},
+                {name:'console blocks movement',passed:blocked(3.4,-8)},
+                {name:'all three supply pickup spots',passed:chapterOneParts.every(part=>safe(part.position.x,part.position.z))},
+                {name:'forest tree blocks movement',passed:blocked(62,8)},
+                {name:'camp-to-warehouse path',passed:pathSamples.every(Boolean)},
+                {name:'warehouse floor height matches player ground',passed:Math.abs(getGroundHeightAt(38,30)-0.355)<0.001},
+                {name:'terrain slopes remain gradual',passed:(()=>{
+                    let maxDelta=0;
+                    for(let z=-80;z<=100;z+=5) for(let x=-80;x<=115;x+=5){
+                        maxDelta=Math.max(maxDelta,Math.abs(getGroundHeightAt(x+1,z)-getGroundHeightAt(x,z)),Math.abs(getGroundHeightAt(x,z+1)-getGroundHeightAt(x,z)));
+                    }
+                    return maxDelta<0.35;
+                })()}
+            ];
+            const report={passed:checks.every(check=>check.passed),checks};
+            window.chapterOneMapCollisionReport=report;
+            console.info('[Chapter 1 map collision check]',report);
+            return report;
+        }
+        validateChapterOneMapCollision();
 
         // 各エリアの安全な候補地点。実際の障害物と重なる候補は選ばない
         // 遮蔽物や建物の中に重ならない安全な位置を探して開始・復帰
