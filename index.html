@@ -2335,7 +2335,7 @@
                 model.add(knifeHandle);
                 // 持ち手の滑り止め
                 for (let n=0;n<4;n++) {
-                    const ring = new THREE.Mesh(new THREE torusGeometry(0.055,0.009,6,12),dark);
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055,0.009,6,12),dark);
                     ring.rotation.x = Math.PI/2;
                     ring.position.set(0,-0.015,0.17+n*0.065);
                     model.add(ring);
