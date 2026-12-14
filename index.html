@@ -1031,15 +1031,12 @@
         <div id="start-panel">
             <h1 id="start-title">FPS ARENA</h1>
             <p id="start-subtitle">TACTICAL COMBAT</p>
-            <p id="start-description">ゲームモードと操作方法を選んでゲームを開始しよう。ピストルは最初から持っているよ。</p>
-            <h2 id="mode-title">GAME MODE</h2>
-            <div id="mode-options" role="group" aria-label="プレイ方法">
-                <button class="mode-option" type="button" data-mode="adventure" aria-pressed="false">🧭 アドベンチャー</button>
-                <button class="mode-option" type="button" data-mode="standard" aria-pressed="false">⚔️ 通常戦闘</button>
-                <button class="mode-option" type="button" data-mode="online" aria-pressed="false">🌐 オンライン戦</button>
-                <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 戦闘訓練</button>
+            <p id="start-description">広大な世界を自由に探索しよう。スナイパーライフルを使って、遺跡や遠くの仕掛けを調べよう。</p>
+            <h2 id="mode-title">OPEN WORLD ADVENTURE</h2>
+            <div id="mode-options" role="group" aria-label="ゲームモード">
+                <button class="mode-option selected" type="button" data-mode="adventure" aria-pressed="true">🧭 アドベンチャー専用</button>
             </div>
-            <p id="mode-status" aria-live="polite">最初にプレイ方法を選んでください</p>
+            <p id="mode-status" aria-live="polite">探索・クエスト・遠距離ギミックを楽しもう</p>
             <section id="combat-mode-step" hidden>
                 <h2 id="combat-mode-title">MATCH TYPE</h2>
                 <div id="combat-mode-options" class="mode-options" role="group" aria-label="通常戦闘のゲームモード">
@@ -1080,7 +1077,7 @@
                 </label>
                 <p class="settings-note">オートエイムは試合開始時からONになります。強さは狙いを補正する速さです。</p>
             </section>
-            <button id="start-button" type="button" hidden>GAME START</button>
+            <button id="start-button" type="button">冒険を始める</button>
             <button id="start-back-button" class="online-action secondary" type="button" hidden>前の画面に戻る</button>
             </section>
             <button id="online-open-button" type="button" hidden>🌐 オンライン対戦</button>
@@ -1285,9 +1282,9 @@
         const damagedWallMat = new THREE.MeshStandardMaterial({color:0x9b806b,roughness:0.96});
         const metalMat = new THREE.MeshStandardMaterial({color:0x687780,metalness:0.48,roughness:0.58});
         const floorMat = new THREE.MeshStandardMaterial({color:0x8c8171,roughness:0.98});
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(150,140),floorMat);
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(1100,1100),floorMat);
         floor.rotation.x=-Math.PI/2;
-        floor.position.set(98,0,-92);
+        floor.position.set(0,0,0);
         floor.receiveShadow=true;
         scene.add(floor);
 
@@ -1435,12 +1432,7 @@
         addBox(123,-125,2.2,2.1,2.2,stoneMat);
         addBox(98,-119,2.4,1.8,2.4,accentMat);
 
-        // マップ外周。
-        const boundaryMat=new THREE.MeshStandardMaterial({color:0x373b3d,roughness:0.95});
-        addBox(98,-163,154,5,2,boundaryMat);
-        addBox(98,-21,154,5,2,boundaryMat);
-        addBox(21,-92,2,5,142,boundaryMat);
-        addBox(175,-92,2,5,142,boundaryMat);
+        // 旧アリーナの外周壁は撤去。世界の端まで歩ける広い地形に変更。
 
         // 主な通路を絞り、広い空間をそのまま走り抜けられないようにする。
         // 既存のルートを塞がず、壁の張り出しで通れる幅をおよそ8〜11mに調整。
@@ -1538,6 +1530,88 @@
         for(const p of [[39,-87],[66,-80],[130,-87],[157,-80],[84,-80],[112,-80]]) {
             addVisualBox(p[0],3.0,p[1],0.16,2.3,1.25,trimMat);
             addVisualBox(p[0]+(p[0]<98?0.12:-0.12),3.0,p[1],0.12,1.9,0.9,windowMat);
+        }
+
+        // --- オープンワールドの自然地形・探索エリア ---
+        const worldGrassMat = new THREE.MeshStandardMaterial({color:0x627d4b,roughness:1});
+        const worldForestMat = new THREE.MeshStandardMaterial({color:0x3f6540,roughness:1});
+        const worldRockMat = new THREE.MeshStandardMaterial({color:0x77766e,roughness:1});
+        const worldPathMat = new THREE.MeshStandardMaterial({color:0x9a8b6c,roughness:1});
+        function addWorldPatch(x,z,w,d,material) {
+            const patch = new THREE.Mesh(new THREE.PlaneGeometry(w,d),material);
+            patch.rotation.x = -Math.PI/2;
+            patch.position.set(x,0.025,z);
+            patch.receiveShadow = true;
+            patch.userData.blocksShots = false;
+            scene.add(patch);
+        }
+        // 草原、森林、岩場、村へ続く土の道。旧市街は中央の町として残す。
+        addWorldPatch(-300,35,360,390,worldGrassMat);
+        addWorldPatch(320,-300,330,330,worldForestMat);
+        addWorldPatch(-300,-340,340,300,worldRockMat);
+        addWorldPatch(330,300,300,280,worldGrassMat);
+        addWorldPatch(0,190,44,390,worldPathMat);
+        addWorldPatch(220,40,360,18,worldPathMat);
+        addWorldPatch(-260,-120,18,370,worldPathMat);
+
+        // 森林はInstancedMeshで描画し、スマホでも負荷を抑える。
+        const treeTrunkGeometry = new THREE.CylinderGeometry(0.22,0.34,3.2,7);
+        const treeLeafGeometry = new THREE.ConeGeometry(2.1,5.2,7);
+        const treeTrunkMaterial = new THREE.MeshStandardMaterial({color:0x60452f,roughness:1});
+        const treeLeafMaterial = new THREE.MeshStandardMaterial({color:0x285337,roughness:1});
+        const treeTrunks = new THREE.InstancedMesh(treeTrunkGeometry,treeTrunkMaterial,150);
+        const treeLeaves = new THREE.InstancedMesh(treeLeafGeometry,treeLeafMaterial,150);
+        const treeDummy = new THREE.Object3D();
+        let treeCount = 0;
+        const treeZones = [
+            {minX:205,maxX:475,minZ:-455,maxZ:-185},
+            {minX:-485,maxX:-205,minZ:-180,maxZ:205},
+            {minX:220,maxX:475,minZ:160,maxZ:440}
+        ];
+        for (const zone of treeZones) {
+            for (let i=0;i<50;i++) {
+                const x = zone.minX + Math.random()*(zone.maxX-zone.minX);
+                const z = zone.minZ + Math.random()*(zone.maxZ-zone.minZ);
+                if (x>15 && x<180 && z>-170 && z<0) continue;
+                const scale = 0.72 + Math.random()*0.62;
+                treeDummy.position.set(x,1.6*scale,z);
+                treeDummy.rotation.set(0,Math.random()*Math.PI*2,0);
+                treeDummy.scale.setScalar(scale);
+                treeDummy.updateMatrix();
+                treeTrunks.setMatrixAt(treeCount,treeDummy.matrix);
+                treeDummy.position.set(x,4.25*scale,z);
+                treeDummy.rotation.set(0,Math.random()*Math.PI*2,0);
+                treeDummy.scale.setScalar(scale);
+                treeDummy.updateMatrix();
+                treeLeaves.setMatrixAt(treeCount,treeDummy.matrix);
+                colliders.push({minX:x-0.48*scale,maxX:x+0.48*scale,minZ:z-0.48*scale,maxZ:z+0.48*scale,width:0.96*scale,depth:0.96*scale,height:3.2*scale});
+                treeCount++;
+            }
+        }
+        treeTrunks.count = treeCount;
+        treeLeaves.count = treeCount;
+        treeTrunks.instanceMatrix.needsUpdate = true;
+        treeLeaves.instanceMatrix.needsUpdate = true;
+        treeTrunks.castShadow = true;
+        treeLeaves.castShadow = true;
+        scene.add(treeTrunks,treeLeaves);
+
+        // 森の外れの小さな集落。建物の中にも入れる既存の壁構造を利用。
+        addBuilding(300,270,13,11,6,plasterMat);
+        addBuilding(342,300,12,10,5,brickMat);
+        addBuilding(380,260,14,12,6,plasterMat);
+        addArch(-330,250,'x',10,stoneMat);
+        addArch(-365,250,'x',8,stoneMat);
+        // 岩場の目印になる大岩。見た目だけの岩を複数配置。
+        for (const rock of [[-360,-330,7,5,6],[-285,-420,10,7,8],[-430,-250,8,6,7],[-210,-390,6,5,5]]) {
+            const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(1,1),new THREE.MeshStandardMaterial({color:0x77766e,roughness:1}));
+            boulder.position.set(rock[0],rock[2]*0.38,rock[1]);
+            boulder.scale.set(rock[2],rock[3],rock[4]);
+            boulder.castShadow = true;
+            boulder.receiveShadow = true;
+            boulder.userData.blocksShots = true;
+            scene.add(boulder);
+            colliders.push({minX:rock[0]-rock[2],maxX:rock[0]+rock[2],minZ:rock[1]-rock[2],maxZ:rock[1]+rock[2],width:rock[2]*2,depth:rock[2]*2,height:rock[4]*2});
         }
 
         function createDummy(x, z) {
@@ -1705,8 +1779,8 @@
             hills:  { minX: -177.5, maxX: -32.5, minZ: -167, maxZ: 3, centerX: -105, centerZ: -82 },
             city:   { minX: 23, maxX: 173, minZ: -162, maxZ: -22, centerX: 98, centerZ: -92 }
         };
-        // 都会エリア1区画にマップを集約。外周を越えられないコンパクトな対戦エリア
-        const WORLD_BOUNDS = { minX: 23, maxX: 173, minZ: -162, maxZ: -22 };
+        // オープンワールド全域。旧アリーナの外周制限を大きく拡張する。
+        const WORLD_BOUNDS = { minX: -540, maxX: 540, minZ: -540, maxZ: 540 };
         const DUMMY_BOUNDS = WORLD_BOUNDS;
         function findOpenPosition(margin = 2, maxAttempts = 100) {
             for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -1855,7 +1929,7 @@
         let adventureBeaconCount = 0;
         const adventureBeaconMeshes = [];
         const adventureGuideGroup = new THREE.Group();
-        const adventureGuidePosition = findOpenPosition(2);
+        const adventureGuidePosition = {x:0,z:-8};
         adventureGuideGroup.position.set(adventureGuidePosition.x, getGroundHeightAt(adventureGuidePosition.x, adventureGuidePosition.z), adventureGuidePosition.z);
         const guideBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.48,1.25,10), new THREE.MeshStandardMaterial({color:0x315d78,roughness:0.8}));
         guideBody.position.y = 0.95;
@@ -1971,6 +2045,8 @@
 
         const gunGroup = new THREE.Group();
         let currentGunModel;
+        let reloadMagazineMesh = null;
+        const reloadMagazineHome = new THREE.Vector3();
 
         function createGunModel(type) {
             if (currentGunModel) {
@@ -2042,6 +2118,14 @@
                 addBox(0.12,0.05,0.10,0,0.13,0.18);
             }
 
+            reloadMagazineMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.13,0.24,0.14),
+                new THREE.MeshStandardMaterial({color:0x18222b,metalness:0.45,roughness:0.55})
+            );
+            reloadMagazineMesh.position.set(0,-0.20,type === 'pistol' ? 0.06 : type === 'sniper' ? 0.28 : 0.16);
+            reloadMagazineHome.copy(reloadMagazineMesh.position);
+            model.add(reloadMagazineMesh);
+
             model.position.set(0.32,-0.28,-0.50);
             model.scale.setScalar(type === 'pistol' ? 1 : 0.82);
             gunGroup.add(model);
@@ -2050,10 +2134,22 @@
 
         createGunModel(currentWeapon);
         camera.add(gunGroup);
+        const reloadHandGroup = new THREE.Group();
+        const reloadSleeve = new THREE.Mesh(new THREE.BoxGeometry(0.17,0.38,0.18),new THREE.MeshStandardMaterial({color:0x344a5a,roughness:0.9}));
+        reloadSleeve.position.set(0,-0.16,0);
+        reloadHandGroup.add(reloadSleeve);
+        const reloadHand = new THREE.Mesh(new THREE.SphereGeometry(0.105,10,8),new THREE.MeshStandardMaterial({color:0xc58f70,roughness:0.92}));
+        reloadHand.position.set(0,-0.37,-0.015);
+        reloadHand.scale.set(1,0.72,1.15);
+        reloadHandGroup.add(reloadHand);
+        reloadHandGroup.visible = false;
+        camera.add(reloadHandGroup);
         scene.add(camera);
 
         // iPadでも開始時に地面と建物が確実に視界へ入るよう、初期視点を下向きにする
         let yaw = 0, pitch = -0.35, velocityY = 0, isGrounded = true;
+        const horizontalVelocity = new THREE.Vector3();
+        let locomotionCycle = 0;
         let moveF = 0, moveR = 0;
         const STANDING_EYE_HEIGHT = 1.6;
         const CROUCH_EYE_HEIGHT = 1.05;
@@ -2086,7 +2182,7 @@
         }
         updatePlayerHealthUI();
         let selectedControlMode = 'pc';
-        let selectedGameMode = 'standard';
+        let selectedGameMode = 'adventure';
         let selectedRole = 'duelist';
         let roleSkillCooldown = 0;
         let roleSkillPurchased = false;
@@ -4458,7 +4554,9 @@
         const startButton = document.getElementById('start-button');
         const startBackButton = document.getElementById('start-back-button');
         const onlinePanel = document.getElementById('online-panel');
+        onlinePanel.hidden = true;
         const onlineOpenButton = document.getElementById('online-open-button');
+        onlineOpenButton.hidden = true;
         let selectedCombatMode = 'tdm';
         const cpuCountInput = document.getElementById('cpu-count');
         const cpuCountValue = document.getElementById('cpu-count-value');
@@ -4536,9 +4634,10 @@
         });
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
-            autoAimEnabled = true;
-            trainingMode = selectedGameMode === 'training';
-            adventureMode = selectedGameMode === 'adventure';
+            trainingMode = false;
+            adventureMode = true;
+            selectedGameMode = 'adventure';
+            autoAimEnabled = false;
             onlineBattleActive = selectedGameMode === 'online';
             adventureQuestState = 'not-started';
             adventureBeaconCount = 0;
@@ -4603,7 +4702,7 @@
             document.getElementById('health-hud').style.setProperty('display', 'block', 'important');
             roleSkillCooldown = 0;
             updateRoleSkillUI();
-            roleSkillButton.style.display = 'block';
+            roleSkillButton.style.display = 'none';
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
             if (selectedControlMode === 'pc' && document.body.requestPointerLock) {
@@ -4702,7 +4801,11 @@
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             const crouchingNow = crouchInputHeld || slideTimer > 0;
             const sprintingNow = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
-            moveVec.multiplyScalar(MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1) * frameScale);
+            const desiredSpeed = MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
+            const desiredVelocity = moveVec.clone().multiplyScalar(desiredSpeed);
+            const acceleration = isGrounded ? (desiredVelocity.lengthSq() > 0.0001 ? 11 : 8) : 2.2;
+            horizontalVelocity.lerp(desiredVelocity,1-Math.exp(-acceleration*delta));
+            moveVec.copy(horizontalVelocity).multiplyScalar(frameScale);
             if (slideTimer > 0) {
                 const slideProgress = slideTimer / slideDuration;
                 const slideSpeed = slideStartSpeed * (0.35 + 0.65 * slideProgress);
@@ -4754,15 +4857,32 @@
                 reloadTimer += delta;
                 const p = Math.min(reloadTimer / weapon.reloadTime, 1);
                 reloadBar.style.width = (p * 100) + '%';
-                gunGroup.position.y = Math.sin(p * Math.PI) * -0.65;
+                const lower = Math.sin(Math.min(1,p*1.25)*Math.PI/2);
+                gunGroup.position.y = -0.10 - lower*0.38;
+                gunGroup.rotation.z = Math.sin(p*Math.PI)*0.22;
+                gunGroup.rotation.x = Math.sin(p*Math.PI)*-0.10;
+                const magOut = Math.max(0,Math.min(1,(p-0.22)/0.16)) * (1-Math.max(0,Math.min(1,(p-0.48)/0.18)));
+                if (reloadMagazineMesh) reloadMagazineMesh.position.y = reloadMagazineHome.y - magOut*0.30;
+                const handReach = Math.max(0,Math.min(1,(p-0.14)/0.24));
+                const handReturn = Math.max(0,Math.min(1,(p-0.57)/0.22));
+                const handAmount = handReach*(1-handReturn);
+                reloadHandGroup.visible = handAmount > 0.02;
+                reloadHandGroup.position.set(-0.43 + handAmount*0.38,-0.49 - handAmount*0.06,-0.42 - handAmount*0.05);
+                reloadHandGroup.rotation.z = -0.35 + handAmount*0.55;
+                if (reloadMagazineMesh && p >= 0.64) reloadMagazineMesh.position.copy(reloadMagazineHome);
                 if (reloadTimer >= weapon.reloadTime) {
                     isReloading = false;
                     ammo = weapon.maxAmmo;
                     document.getElementById('ammo-display').innerText = `${ammo} / ${weapon.maxAmmo}`;
                     reloadUI.style.display = 'none';
                     gunGroup.position.y = 0;
+                    gunGroup.rotation.set(0,0,0);
+                    reloadHandGroup.visible = false;
+                    if (reloadMagazineMesh) reloadMagazineMesh.position.copy(reloadMagazineHome);
                 }
             } else {
+                reloadHandGroup.visible = false;
+                gunGroup.rotation.set(0,0,0);
                 gunGroup.position.y = Math.sin(Date.now() * 0.0025) * 0.015;
                 gunGroup.position.z += (0 - gunGroup.position.z) * Math.min(1, 0.18 * frameScale);
             }
@@ -4842,6 +4962,13 @@
                 minimapUpdateTimer = 0;
             }
             camera.position.copy(playerPos);
+            const horizontalSpeed = Math.hypot(horizontalVelocity.x,horizontalVelocity.z);
+            const walkAmount = isGrounded ? Math.min(1,horizontalSpeed/(MOVE_SPEED*1.35)) : 0;
+            locomotionCycle += delta * (sprintingNow ? 14 : 9) * walkAmount;
+            camera.position.y += Math.sin(locomotionCycle*2)*0.022*walkAmount;
+            const cameraRight = new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+            camera.position.addScaledVector(cameraRight,Math.sin(locomotionCycle)*0.012*walkAmount);
+            if (!isReloading) gunGroup.position.x = Math.sin(locomotionCycle)*0.012*walkAmount;
             renderer.render(scene, camera);
         }
         animate();
