@@ -1034,7 +1034,7 @@
             <p id="start-description">広大な世界を自由に探索しよう。スナイパーライフルを使って、遺跡や遠くの仕掛けを調べよう。</p>
             <h2 id="mode-title">OPEN WORLD ADVENTURE</h2>
             <div id="mode-options" role="group" aria-label="ゲームモード">
-                <button class="mode-option selected" type="button" data-mode="adventure" aria-pressed="true">🧭 アドベンチャー専用</button>
+                <button class="mode-option selected" type="button" data-mode="adventure" aria-pressed="true">はじめる</button>
             </div>
             <p id="mode-status" aria-live="polite">探索・クエスト・遠距離ギミックを楽しもう</p>
             <section id="combat-mode-step" hidden>
@@ -1969,6 +1969,8 @@
             beacon.userData.ring = beaconRing;
             adventureBeaconMeshes.push(beacon);
         }
+        // アドベンチャー関連UIの初期化より前に宣言し、初期化時のTDZエラーを防ぐ。
+        let adventureMode = false;
         function updateAdventureObjective() {
             if (!adventureMode) { adventureHud.style.display='none'; return; }
             adventureHud.style.display='block';
@@ -2192,7 +2194,6 @@
         let dashCarrySpeed = 0;
         const dashDirection = new THREE.Vector3();
         let trainingMode = false;
-        let adventureMode = false;
         let onlineBattleActive = false;
         let trainingShots = 0;
         let trainingHits = 0;
@@ -4592,6 +4593,12 @@
                     startBackButton.hidden = false;
                 }
             });
+        });
+        // アドベンチャー専用ボタンは、そのままゲーム開始ボタンとして動作させる。
+        modeOptionButtons.forEach(button => {
+            if (button.dataset.mode === 'adventure') {
+                button.addEventListener('click', () => startButton.click());
+            }
         });
         document.querySelectorAll('[data-combat-mode]').forEach(button => {
             button.addEventListener('click', () => {
