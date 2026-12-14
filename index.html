@@ -2108,11 +2108,11 @@
                 const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 return distance<10 ? {type:'guide',distance} : null;
             }
+            if (chapterTwoStage === 'find-sniper' && !chapterOneSniperPickedUp && chapterOneSniperPickup) {
+                const weaponDistance=Math.hypot(playerPos.x-chapterOneSniperPickup.position.x,playerPos.z-chapterOneSniperPickup.position.z);
+                if(weaponDistance<4.8) return {type:'sniper-pickup',distance:weaponDistance};
+            }
             if (chapterOneStage === 'collecting') {
-                if (!chapterOneSniperPickedUp && chapterOneSniperPickup) {
-                    const weaponDistance=Math.hypot(playerPos.x-chapterOneSniperPickup.position.x,playerPos.z-chapterOneSniperPickup.position.z);
-                    if(weaponDistance<4.8) return {type:'sniper-pickup',distance:weaponDistance};
-                }
                 let nearest=null, nearestDistance=3.8;
                 chapterOneParts.forEach((part,index)=>{
                     if(!part.visible)return;
@@ -2135,6 +2135,7 @@
             else if (chapterOneStage === 'repair-ready') adventureObjective.textContent = 'ホープの拠点へ戻り、通信設備を修理しよう';
             else if (chapterOneStage === 'return-to-guide') adventureObjective.textContent = 'アリアに修理完了を報告しよう';
             else if (chapterTwoStage === 'available') adventureObjective.textContent = 'アリアと話して、第2章「森に残された観測網」を始めよう';
+            else if (chapterTwoStage === 'find-sniper') adventureObjective.textContent = '第2章：森の物資箱を探してスナイパーを入手しよう';
             else if (chapterTwoStage === 'find-beacons') adventureObjective.textContent = '森の観測装置をスナイパーで起動：' + adventureBeaconCount + ' / 3';
             else if (chapterTwoStage === 'return-to-guide') adventureObjective.textContent = 'ホープの拠点に戻り、アリアに報告しよう';
             else if (chapterTwoStage === 'complete') adventureObjective.textContent = '第2章クリア：次の手がかりは廃墟都市の地下だ';
@@ -2145,9 +2146,10 @@
             const target=getAdventureInteractionTarget();
             if (!target) return;
             if(target.type==='guide' && chapterTwoStage==='available'){
-                chapterTwoStage='find-beacons'; adventureQuestState='active'; adventureBeaconCount=0;
-                adventureBeaconMeshes.forEach(beacon=>{beacon.visible=true;if(beacon.userData.ring)beacon.userData.ring.visible=true;});
-                showRoleSkillNotice('アリア「森の各地に残る観測装置を3つ起動して。スナイパーで装置の光る部分を狙ってね」');
+                chapterTwoStage='find-sniper'; adventureQuestState='active'; adventureBeaconCount=0;
+                chapterOneSniperPickup.visible=true;
+                adventureBeaconMeshes.forEach(beacon=>{beacon.visible=false;if(beacon.userData.ring)beacon.userData.ring.visible=false;});
+                showRoleSkillNotice('アリア「観測装置を起動するにはスナイパーが必要よ。森の物資箱を探して装備を回収してきて」');
             } else if(target.type==='guide' && chapterTwoStage==='return-to-guide'){
                 chapterTwoStage='complete'; adventureQuestState='complete'; credits+=800;
                 showRoleSkillNotice('アリア「観測データを受け取ったわ。次は都市の地下を調べましょう」');
@@ -2155,12 +2157,14 @@
             } else if(target.type==='guide' && chapterOneStage==='not-started'){
                 chapterOneStage='collecting'; adventureQuestState='active';
                 showRoleSkillNotice('アリア「森の近くに古い倉庫があるわ。通信設備の部品を3つ探してきて」');
-            } else if(target.type==='sniper-pickup' && chapterOneStage==='collecting' && !chapterOneSniperPickedUp){
+            } else if(target.type==='sniper-pickup' && chapterTwoStage==='find-sniper' && !chapterOneSniperPickedUp){
                 chapterOneSniperPickedUp=true;
                 chapterOneSniperPickup.visible=false;
                 ownedWeapons.add('sniper');
                 ammoByWeapon.sniper=weapons.sniper.maxAmmo;
-                showRoleSkillNotice('物資箱からスナイパーを見つけた！武器切替ボタンでナイフと切り替えられる。');
+                chapterTwoStage='find-beacons';
+                adventureBeaconMeshes.forEach(beacon=>{beacon.visible=true;if(beacon.userData.ring)beacon.userData.ring.visible=true;});
+                showRoleSkillNotice('スナイパーを入手した！武器を切り替えて、森の観測装置を3つ起動しよう。');
             } else if(target.type==='part' && chapterOneStage==='collecting'){
                 target.part.visible=false;
                 chapterOnePartsCollected=Math.min(3,chapterOnePartsCollected+1);
@@ -4929,7 +4933,7 @@
             chapterTwoStage='locked';
             chapterOnePartsCollected=0;
             chapterOneParts.forEach(part=>{part.visible=true;});
-            chapterOneSniperPickedUp=false; chapterOneSniperPickup.visible=true;
+            chapterOneSniperPickedUp=false; chapterOneSniperPickup.visible=false;
             chapterOneRepairConsole.visible=true;
             adventureGuideGroup.visible = adventureMode;
             adventureBeaconMeshes.forEach(beacon => { beacon.visible=false; if(beacon.userData.ring) beacon.userData.ring.visible=false; });
@@ -5201,6 +5205,7 @@
                 const interactionTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=interactionTarget?'block':'none';
                 if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterTwoStage==='available'?'F：第2章を始める':(chapterTwoStage==='return-to-guide'?'F：アリアに報告する':(chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する'));
+                else if(interactionTarget?.type==='sniper-pickup') adventureInteractButton.textContent='F：スナイパーを回収';
                 else if(interactionTarget?.type==='part') adventureInteractButton.textContent='F：通信部品を回収';
                 else if(interactionTarget?.type==='console') adventureInteractButton.textContent='F：通信設備を修理';
                 adventureBeaconMeshes.forEach((beacon,index) => {
