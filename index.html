@@ -914,6 +914,10 @@
             border-radius: 50% !important;
             z-index: 45 !important;
         }
+        /* アドベンチャーモードではグレネード・スモーク操作ボタンを表示しない */
+        #use-smoke-button,
+        #use-grenade-button { display: none !important; }
+
         /* スモーク・グレネードを右側スキルボタンの左隣に小さく配置 */
         html.mobile-layout #use-smoke-button,
         html.mobile-layout #use-grenade-button {
