@@ -2014,22 +2014,23 @@
         const warehouseMetal = new THREE.MeshStandardMaterial({color:0x596b72,metalness:0.55,roughness:0.72});
         const warehouseDark = new THREE.MeshStandardMaterial({color:0x26343a,metalness:0.35,roughness:0.85});
         const warehouseX = 38, warehouseZ = 30;
+        const warehouseBaseY = getGroundHeightAt(warehouseX,warehouseZ);
         const warehouseFloor = new THREE.Mesh(new THREE.BoxGeometry(18,0.35,14),warehouseDark);
-        warehouseFloor.position.set(warehouseX,0.18,warehouseZ); warehouseGroup.add(warehouseFloor);
+        warehouseFloor.position.set(warehouseX,warehouseBaseY+0.18,warehouseZ); warehouseGroup.add(warehouseFloor);
         const warehouseRoof = new THREE.Mesh(new THREE.BoxGeometry(18,0.45,14),warehouseMetal);
-        warehouseRoof.position.set(warehouseX,5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
+        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
         for (const wall of [
-            {x:warehouseX-9,y:2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
-            {x:warehouseX+9,y:2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
-            {x:warehouseX,y:2.6,z:warehouseZ-7,w:18,h:5.2,d:0.45},
-            {x:warehouseX-5.2,y:2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45},
-            {x:warehouseX+5.2,y:2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45}
+            {x:warehouseX-9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
+            {x:warehouseX+9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
+            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ-7,w:18,h:5.2,d:0.45},
+            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45}
         ]) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(wall.w,wall.h,wall.d),warehouseMetal);
             mesh.position.set(wall.x,wall.y,wall.z); warehouseGroup.add(mesh);
         }
         const warehouseSign=new THREE.Mesh(new THREE.BoxGeometry(5,0.9,0.18),new THREE.MeshStandardMaterial({color:0xb18a43,emissive:0x493414}));
-        warehouseSign.position.set(warehouseX,4.35,warehouseZ+7.25); warehouseGroup.add(warehouseSign);
+        warehouseSign.position.set(warehouseX,warehouseBaseY+4.35,warehouseZ+7.25); warehouseGroup.add(warehouseSign);
         scene.add(warehouseGroup);
         [{x:34,z:27},{x:42,z:27},{x:38,z:34}].forEach((pos,index)=>{
             const part=new THREE.Group();
