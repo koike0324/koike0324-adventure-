@@ -1824,6 +1824,7 @@
         // 平原・丘・都会の中央に1体ずつ配置。倒されたら同じ中央付近へ復帰
         // 冒険モードには旧FPSのCPU・回復ステーションを配置しない。
         const DUMMY_AREAS = [];
+        const damagedDummies = new Map(); // meleeAttack と shoot の両方で共有する被ダメージ集計
         const dummies = DUMMY_AREAS.map((area, index) => {
             const pos = findAreaCenterSpawn(area, 1.2);
             const dummy = createDummy(pos.x, pos.z);
@@ -1834,6 +1835,19 @@
             dummy.spawnCenter = pos;
             dummy.respawnTimer = 0;
             return dummy;
+        });
+
+        // 道の敵は最初から遠くに見える位置へ配置し、イベント開始時に突然出現させない。
+        [[-4,-39],[5,-45]].forEach((pos,index)=>{
+            const guard=createDummy(pos[0],pos[1]);
+            guard.aiSlot=100+index;
+            configureCpuLoadout(guard);
+            guard.maxHealth=34; guard.health=34;
+            guard.area='plains'; guard.spawnCenter={x:pos[0],z:pos[1]};
+            guard.isAlive=true; guard.respawnTimer=0; guard.attackTimer=4.5+index;
+            guard.cpuWeapon='pistol'; guard.isRoadGuard=true;
+            guard.group.traverse(obj=>{if(obj.isMesh && obj.material && obj.material.color) obj.material.color.setHex(0x76534a);});
+            dummies.push(guard);
         });
 
         // 各エリアに1台ずつ設置する回復ステーション
@@ -2186,19 +2200,8 @@
             chapterOneRoadEncounterStarted=true;
             chapterTwoStage='travel-to-city';
             showRoleSkillNotice('アリア「街へ向かう途中に敵がいるわ。ナイフで切り抜けて！」');
-            const guards=[[-4,-39],[5,-45]];
-            guards.forEach((pos,index)=>{
-                const guard=createDummy(pos[0],pos[1]);
-                guard.aiSlot=index+1;
-                configureCpuLoadout(guard);
-                guard.maxHealth=58; guard.health=58;
-                guard.area='plains'; guard.spawnCenter={x:pos[0],z:pos[1]};
-                guard.isAlive=true; guard.respawnTimer=0;
-                guard.attackTimer=2.8+index*0.8;
-                guard.cpuWeapon='pistol';
-                guard.group.traverse(obj=>{if(obj.isMesh && obj.material && obj.material.color) obj.material.color.setHex(0x76534a);});
-                dummies.push(guard);
-            });
+            // 敵はイベント開始時に出現させず、最初から道の先に配置しておく。
+            // 戦闘開始フラグが立つまでは updateDummies 側で攻撃・移動を停止する。
             updateAdventureObjective();
         }
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
@@ -3082,7 +3085,7 @@
             const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
             const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
             const pelletDamage = isShotgun ? Math.max(1, Math.round(weapon.damage / pelletCount)) : weapon.damage;
-            const damagedDummies = new Map();
+            damagedDummies.clear();
             const damagedPlayers = new Map();
             let targetHit = false;
 
@@ -3621,6 +3624,7 @@
         function updateDummies(delta) {
             if (trainingMode || onlineBattleActive) return;
             for (const dummy of dummies) {
+                if (dummy.isRoadGuard && !chapterOneRoadEncounterStarted) continue;
                 dummy.skillCooldown = Math.max(0, (dummy.skillCooldown || 0) - delta);
                 dummy.rushTimer = Math.max(0, (dummy.rushTimer || 0) - delta);
                 dummy.scanTimer = Math.max(0, (dummy.scanTimer || 0) - delta);
@@ -3738,7 +3742,11 @@
                         dummy.skillCooldown = roleDefinitions.controller.cooldown;
                     }
                 }
-                const cpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
+                const baseCpuStats = dummy.cpuWeaponStats || CPU_LOADOUTS.assault;
+                // 冒険モードの敵は初心者向けに弱くする。連続被弾で即座に倒されない設定。
+                const cpuStats = adventureMode
+                    ? {...baseCpuStats, damage: 3, interval: Math.max(3.2, baseCpuStats.interval * 1.8), hitRadius: baseCpuStats.hitRadius * 0.58, range: Math.min(24, baseCpuStats.range)}
+                    : baseCpuStats;
                 const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
@@ -4507,9 +4515,14 @@
             openBuyPhase();
         }
         function handlePlayerRoundDeath() {
-            if(!roundModeActive||!playerRoundAlive) return;
-            playerRoundAlive=false; playerDeathPending=true; playerHP=0;
-            updatePlayerHealthUI(); clearInputState();
+            if (playerDeathPending) return;
+            if (!roundModeActive && !adventureMode) return;
+            if (roundModeActive && !playerRoundAlive) return;
+            if (roundModeActive) playerRoundAlive=false;
+            playerDeathPending=true;
+            playerHP=0;
+            updatePlayerHealthUI();
+            clearInputState();
             document.getElementById('you-died-overlay').style.display='flex';
         }
         function checkRoundEnd(timeExpired = false) {
