@@ -2325,31 +2325,41 @@
                 addBox(0.045,0.24,0.05,0,-0.18,-0.12);
                 addBox(0.045,0.24,0.05,0,-0.18,0.10);
             } else if (type === 'knife') {
-                // ナイフ：銃のような箱型パーツを避け、刃・鍔・グリップを分けて表示
-                const handle = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.052,0.065,0.34,10),
-                    new THREE.MeshStandardMaterial({color:0x252b32,roughness:0.82})
+                // 画面上でも刃の長さと先端が分かる、立体的なサバイバルナイフ
+                const knifeHandle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.055,0.065,0.34,12),
+                    new THREE.MeshStandardMaterial({color:0x171d24,roughness:0.88})
                 );
-                handle.rotation.x = Math.PI / 2;
-                handle.position.set(0,-0.01,0.13);
-                model.add(handle);
-                addBox(0.19,0.045,0.055,0,0.015,-0.045,metal);
-                const bladeShape = new THREE.Shape();
-                bladeShape.moveTo(-0.045,0);
-                bladeShape.lineTo(0.045,0);
-                bladeShape.lineTo(0.035,-0.36);
-                bladeShape.lineTo(0,-0.53);
-                bladeShape.lineTo(-0.035,-0.36);
-                bladeShape.closePath();
+                knifeHandle.rotation.x = Math.PI / 2;
+                knifeHandle.position.set(0,-0.015,0.27);
+                model.add(knifeHandle);
+                // 持ち手の滑り止め
+                for (let n=0;n<4;n++) {
+                    const ring = new THREE.Mesh(new THREE torusGeometry(0.055,0.009,6,12),dark);
+                    ring.rotation.x = Math.PI/2;
+                    ring.position.set(0,-0.015,0.17+n*0.065);
+                    model.add(ring);
+                }
+                // 鍔
+                addBox(0.22,0.055,0.07,0,-0.005,0.045,grip);
+                // 幅広の金属刃（長手方向は画面奥＝-Z）
                 const blade = new THREE.Mesh(
-                    new THREE.ShapeGeometry(bladeShape),
-                    new THREE.MeshStandardMaterial({color:0xdce7ef,metalness:0.92,roughness:0.18,side:THREE.DoubleSide})
+                    new THREE.BoxGeometry(0.115,0.035,0.55),
+                    new THREE.MeshStandardMaterial({color:0xe2edf5,metalness:0.88,roughness:0.2})
                 );
-                blade.position.set(0,0.045,-0.065);
+                blade.position.set(0,0.012,-0.265);
                 model.add(blade);
-                const bladeSpine = new THREE.Mesh(new THREE.BoxGeometry(0.012,0.018,0.40),dark);
-                bladeSpine.position.set(0,0.052,-0.25);
-                model.add(bladeSpine);
+                // 先端の三角形を上から見える向きに配置
+                const tipShape = new THREE.Shape();
+                tipShape.moveTo(-0.0575,0);
+                tipShape.lineTo(0.0575,0);
+                tipShape.lineTo(0,0.19);
+                tipShape.closePath();
+                const tip = new THREE.Mesh(tipShape ? new THREE.ShapeGeometry(tipShape) : new THREE.BufferGeometry(),
+                    new THREE.MeshStandardMaterial({color:0xe2edf5,metalness:0.88,roughness:0.2,side:THREE.DoubleSide}));
+                tip.rotation.x = -Math.PI/2;
+                tip.position.set(0,0.012,-0.54);
+                model.add(tip);
             } else if (type === 'shotgun') {
                 addBox(0.22,0.15,0.66,0,0.02,-0.06);
                 addBarrel(0.065,0.92,0,0.06,-0.72,dark);
@@ -2984,18 +2994,26 @@
             const now=Date.now()/1000;
             if(isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive) || now-lastShotTime<weapons.knife.fireRate) return;
             lastShotTime=now;
-            // 画面内でナイフを横方向に振る。中央を通るように滑らかに往復させる。
+            // ナイフ本体をY軸回転させ、画面右から左へ横一文字に振る。
             const swingStarted = performance.now();
-            const swingDuration = 230;
+            const swingDuration = 360;
+            const baseRotationY = currentGunModel.rotation.y;
+            const baseRotationX = currentGunModel.rotation.x;
+            const basePositionX = currentGunModel.position.x;
             const animateKnifeSwing = (nowTime) => {
                 const progress = Math.min(1,(nowTime-swingStarted)/swingDuration);
-                const eased = Math.sin(progress*Math.PI);
-                gunGroup.rotation.set(-0.12*eased,0.08*eased,-1.05+2.1*progress);
-                gunGroup.position.set(0.34+0.08*eased,-0.30,-0.46-0.10*eased);
+                const sweep = progress < 0.5
+                    ? -1.15 + (progress/0.5)*2.3
+                    : 1.15 - ((progress-0.5)/0.5)*2.3;
+                const power = Math.sin(progress*Math.PI);
+                currentGunModel.rotation.y = baseRotationY + sweep;
+                currentGunModel.rotation.x = baseRotationX - 0.22*power;
+                currentGunModel.position.x = basePositionX + 0.12*power;
+                currentGunModel.position.y = -0.30 - 0.10*power;
                 if(progress<1) requestAnimationFrame(animateKnifeSwing);
                 else {
-                    gunGroup.rotation.set(0,0,0);
-                    gunGroup.position.set(0,0,0);
+                    currentGunModel.rotation.set(0,0,0);
+                    currentGunModel.position.set(0.34,-0.30,-0.46);
                 }
             };
             requestAnimationFrame(animateKnifeSwing);
