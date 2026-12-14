@@ -2109,6 +2109,10 @@
                 return distance<10 ? {type:'guide',distance} : null;
             }
             if (chapterOneStage === 'collecting') {
+                if (!chapterOneSniperPickedUp && chapterOneSniperPickup) {
+                    const weaponDistance=Math.hypot(playerPos.x-chapterOneSniperPickup.position.x,playerPos.z-chapterOneSniperPickup.position.z);
+                    if(weaponDistance<4.8) return {type:'sniper-pickup',distance:weaponDistance};
+                }
                 let nearest=null, nearestDistance=3.8;
                 chapterOneParts.forEach((part,index)=>{
                     if(!part.visible)return;
@@ -2151,6 +2155,12 @@
             } else if(target.type==='guide' && chapterOneStage==='not-started'){
                 chapterOneStage='collecting'; adventureQuestState='active';
                 showRoleSkillNotice('アリア「森の近くに古い倉庫があるわ。通信設備の部品を3つ探してきて」');
+            } else if(target.type==='sniper-pickup' && chapterOneStage==='collecting' && !chapterOneSniperPickedUp){
+                chapterOneSniperPickedUp=true;
+                chapterOneSniperPickup.visible=false;
+                ownedWeapons.add('sniper');
+                ammoByWeapon.sniper=weapons.sniper.maxAmmo;
+                showRoleSkillNotice('物資箱からスナイパーを見つけた！武器切替ボタンでナイフと切り替えられる。');
             } else if(target.type==='part' && chapterOneStage==='collecting'){
                 target.part.visible=false;
                 chapterOnePartsCollected=Math.min(3,chapterOnePartsCollected+1);
@@ -2168,8 +2178,7 @@
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
             document.getElementById('chapter-one-signal').style.display='none';
             chapterOneStage='complete'; chapterTwoStage='available';
-            ownedWeapons.add('sniper');
-            showRoleSkillNotice('スナイパーを入手した！武器切替ボタンでナイフと切り替えられるよ');
+            showRoleSkillNotice('第1章クリア！次の調査に進もう');
             updateAdventureObjective();
         });
         document.getElementById('chapter-two-clear-close').addEventListener('click',()=>{
@@ -3143,7 +3152,6 @@
 
         function equipWeapon(id) {
             if (!ownedWeapons.has(id) || !weapons[id]) return false;
-            if (adventureMode && chapterOneStage !== 'complete' && id === 'sniper') return false;
             ammoByWeapon[currentWeapon] = ammo;
             currentWeapon = id;
             ammo = ammoByWeapon[currentWeapon] ?? weapons[currentWeapon].maxAmmo;
@@ -4921,6 +4929,7 @@
             chapterTwoStage='locked';
             chapterOnePartsCollected=0;
             chapterOneParts.forEach(part=>{part.visible=true;});
+            chapterOneSniperPickedUp=false; chapterOneSniperPickup.visible=true;
             chapterOneRepairConsole.visible=true;
             adventureGuideGroup.visible = adventureMode;
             adventureBeaconMeshes.forEach(beacon => { beacon.visible=false; if(beacon.userData.ring) beacon.userData.ring.visible=false; });
