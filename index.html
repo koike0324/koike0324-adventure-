@@ -1829,18 +1829,6 @@
         }
         healPrompt.addEventListener('click', useHealingStation);
 
-        const targets = [];
-        const tGeo = new THREE.IcosahedronGeometry(0.8, 0);
-        const tMat = new THREE.MeshStandardMaterial({color: 0xff3300, emissive: 0xff0000, emissiveIntensity: 0.6});
-        for (let i = 0; i < 8; i++) {
-            const t = new THREE.Mesh(tGeo, tMat);
-            // 初期配置でも建物や障害物の内部を避ける
-            const pos = findOpenPosition(1);
-            t.position.set(pos.x, 2 + Math.random() * 4, pos.z);
-            scene.add(t);
-            targets.push(t);
-        }
-
         // 武器ごとの役割がはっきりするように性能を再調整
 
 
@@ -2015,7 +2003,6 @@
         let onlineBattleActive = false;
         let trainingShots = 0;
         let trainingHits = 0;
-        const trainingTargetBases = [];
 
         const reloadUI = document.getElementById('reload-container');
         const reloadBar = document.getElementById('reload-bar-fill');
@@ -2546,7 +2533,6 @@
             gunGroup.position.z += 0.22;
 
             const blockers = scene.children.filter(object => object.userData.blocksShots);
-            const targetMeshes = targets.filter(target => target.scale.x !== 0);
             const dummyMeshes = [];
             for (const dummy of dummies) {
                 if (!dummy.isAlive || trainingMode) continue;
@@ -2565,7 +2551,7 @@
                     }
                 });
             }
-            const candidates = [...blockers, ...targetMeshes, ...dummyMeshes, ...remoteMeshes]
+            const candidates = [...blockers, ...dummyMeshes, ...remoteMeshes]
                 .filter(object => object && object.isObject3D && typeof object.raycast === 'function');
             // ライフルだけ頭部の当たり判定を小さくする（見た目の頭の大きさは変えない）
             const rifleHeadMeshes = currentWeapon === 'rifle'
@@ -2582,7 +2568,6 @@
             const pelletDamage = isShotgun ? Math.max(1, Math.round(weapon.damage / pelletCount)) : weapon.damage;
             const damagedDummies = new Map();
             const damagedPlayers = new Map();
-            let targetHit = false;
 
             for (let pellet = 0; pellet < pelletCount; pellet++) {
                 ray.setFromCamera(new THREE.Vector2(0, 0), camera);
@@ -2644,20 +2629,6 @@
                     continue;
                 }
 
-                if (targets.includes(hit.object)) {
-                    if (!targetHit) {
-                        const target = hit.object;
-                        target.scale.set(0, 0, 0);
-                        targetHit = true;
-                        setTimeout(() => {
-                            target.scale.set(1, 1, 1);
-                            if (trainingMode && target.userData.rangeBase) target.position.copy(target.userData.rangeBase);
-                            else { const pos = findOpenPosition(2); target.position.set(pos.x, 2 + Math.random() * 4, pos.z); }
-                        }, 2000);
-                    }
-                    continue;
-                }
-
                 const dummy = dummies.find(item =>
                     item.isAlive &&
                     (!roundModeActive || item.team !== playerTeam) &&
@@ -2684,11 +2655,6 @@
                 damagedDummies.set(dummy, (damagedDummies.get(dummy) || 0) + actualDamage);
             }
 
-            if (trainingMode && targetHit) trainingHits++;
-            if (trainingMode) {
-                const accuracy = trainingShots ? Math.round(trainingHits / trainingShots * 100) : 0;
-                document.getElementById('training-stats').innerHTML = `命中率：${accuracy}%<br>命中：${trainingHits} / ${trainingShots}`;
-            }
             for (const [targetId, totalDamage] of damagedPlayers) {
                 window.FPSOnlineClient?.sendEvent?.({
                     type: 'damage',
@@ -4465,21 +4431,6 @@
                 if (buyCountdownInterval) { clearInterval(buyCountdownInterval); buyCountdownInterval=null; }
             }
             document.body.dataset.combatMode = trainingMode ? 'training' : selectedCombatMode;
-            trainingTargetBases.length = 0;
-            if (trainingMode) {
-                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-                targets.forEach((target, index) => {
-                    const row = Math.floor(index / 4), col = index % 4;
-                    const base = playerPos.clone().add(forward.clone().multiplyScalar(13 + row * 7)).add(right.clone().multiplyScalar((col - 1.5) * (2.8 + row * 1.2)));
-                    base.y = getGroundHeightAt(base.x, base.z) + 2.2 + (col % 2) * 1.2;
-                    target.position.copy(base); target.scale.set(1,1,1);
-                    target.userData.rangeBase = base.clone(); target.userData.rangePhase = index * 0.8;
-                    trainingTargetBases.push(target);
-                });
-            } else {
-                targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
-            }
             gameStarted = true;
             document.getElementById('health-hud').hidden = false;
             document.getElementById('health-hud').style.setProperty('display', 'block', 'important');
@@ -4533,15 +4484,6 @@
             if (roleSkillCooldown > 0) {
                 roleSkillCooldown = Math.max(0, roleSkillCooldown - delta);
                 updateRoleSkillUI();
-            }
-            if (trainingMode) {
-                const t = clock.elapsedTime;
-                for (const target of trainingTargetBases) {
-                    if (target.scale.x === 0 || !target.userData.rangeBase) continue;
-                    const base = target.userData.rangeBase;
-                    target.position.x = base.x + Math.sin(t * 1.7 + target.userData.rangePhase) * 2.4;
-                    target.position.z = base.z + Math.cos(t * 1.15 + target.userData.rangePhase) * 0.8;
-                }
             }
             camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 
