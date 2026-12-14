@@ -1516,10 +1516,10 @@
             dash.position.set(64,0.065,z); scene.add(dash);
         }
         // 道路のひび割れ（装飾のみ。移動を妨げない）。
-        for(const crack of [[58,-60,5,0.08,0.18],[69,-76,4,0.08,-0.22],[61,-95,6,0.08,0.3],[70,-108,3,0.08,-0.35]]){
-            const line=new THREE.Mesh(new THREE.BoxGeometry(crack[2],0.025,crack[1]),ruinedDarkMat);
-            line.position.set(crack[0],0.07,crack[1]+crack[2]*0.1);
-            line.rotation.y=crack[4]; scene.add(line);
+        for(const crack of [[58,-60,5,0.18],[69,-76,4,-0.22],[61,-95,6,0.3],[70,-108,3,-0.35]]){
+            const line=new THREE.Mesh(new THREE.BoxGeometry(crack[2],0.025,0.16),ruinedDarkMat);
+            line.position.set(crack[0],0.07,crack[1]);
+            line.rotation.y=crack[3]; scene.add(line);
         }
         // 壁の一部が崩れた建物。開口部を残して中へ入れる構造にする。
         function addRuinedBuilding(x,z,w,d,h,variant=0){
