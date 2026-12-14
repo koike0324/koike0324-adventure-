@@ -97,6 +97,14 @@
         #adventure-hud { display:none; position:fixed; left:18px; top:150px; z-index:90; width:min(310px,calc(100vw - 36px)); box-sizing:border-box; padding:12px 14px; border:1px solid rgba(255,220,130,.8); border-radius:11px; background:rgba(20,24,30,.88); color:#fff; font-size:13px; line-height:1.65; text-shadow:0 1px 2px #000; pointer-events:none; }
         #adventure-hud strong { display:block; margin-bottom:4px; color:#ffdf8b; font-size:14px; }
         #adventure-interact { display:none; position:fixed; left:50%; bottom:max(26px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:2147483000; padding:13px 20px; border:2px solid rgba(255,230,160,.9); border-radius:12px; background:rgba(72,53,24,.94); color:#fff; font-size:15px; font-weight:900; box-shadow:0 4px 16px rgba(0,0,0,.5); pointer-events:auto; touch-action:manipulation; }
+        #adventure-tutorial { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:2147483001; width:min(520px,calc(100vw - 28px)); box-sizing:border-box; padding:18px; border:1px solid rgba(105,210,255,.8); border-radius:14px; background:rgba(5,15,28,.96); color:#f4faff; box-shadow:0 12px 38px rgba(0,0,0,.55); pointer-events:auto; }
+        #adventure-tutorial h2 { margin:0 0 8px; color:#8edfff; font-size:19px; }
+        #adventure-tutorial-step { min-height:64px; margin:0 0 14px; line-height:1.75; font-size:14px; white-space:pre-line; }
+        #adventure-tutorial-progress { margin:0 0 8px; color:#9bb7c8; font-size:11px; letter-spacing:1px; }
+        .adventure-tutorial-actions { display:flex; gap:9px; justify-content:flex-end; }
+        .adventure-tutorial-actions button { padding:10px 15px; border:1px solid rgba(255,255,255,.3); border-radius:8px; background:#176fa8; color:white; font-weight:800; cursor:pointer; }
+        .adventure-tutorial-actions #adventure-tutorial-skip { background:#344554; }
+        @media(max-width:520px) { #adventure-tutorial { top:10px; padding:14px; } #adventure-tutorial h2 { font-size:17px; } #adventure-tutorial-step { font-size:13px; min-height:58px; } }
 
         #online-open-button { width:min(280px,100%); margin:12px auto 0; padding:12px 18px; border:1px solid #53d5ff; border-radius:10px; background:rgba(22,120,170,.22); color:#eafaff; font-size:15px; font-weight:700; cursor:pointer; }
         #online-panel { display:none; margin:18px auto 0; padding:16px; max-width:390px; border:1px solid rgba(130,210,245,.35); border-radius:12px; background:rgba(2,12,24,.88); text-align:left; }
@@ -1147,6 +1155,15 @@
     <button id="role-skill-button" type="button">Q スキル</button>
     <div id="adventure-hud" aria-live="polite"><strong>ADVENTURE LOG</strong><span id="adventure-objective">案内人を探そう</span></div>
     <button id="adventure-interact" type="button">F：会話する</button>
+    <section id="adventure-tutorial" role="dialog" aria-labelledby="adventure-tutorial-title" aria-live="polite">
+        <p id="adventure-tutorial-progress">チュートリアル 1 / 5</p>
+        <h2 id="adventure-tutorial-title">探索の基本</h2>
+        <p id="adventure-tutorial-step"></p>
+        <div class="adventure-tutorial-actions">
+            <button id="adventure-tutorial-skip" type="button">スキップ</button>
+            <button id="adventure-tutorial-next" type="button">次へ</button>
+        </div>
+    </section>
     <div id="ui-layer">
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
@@ -1937,6 +1954,20 @@
         const adventureHud = document.getElementById('adventure-hud');
         const adventureObjective = document.getElementById('adventure-objective');
         const adventureInteractButton = document.getElementById('adventure-interact');
+        const adventureTutorial = document.getElementById('adventure-tutorial');
+        const adventureTutorialProgress = document.getElementById('adventure-tutorial-progress');
+        const adventureTutorialTitle = document.getElementById('adventure-tutorial-title');
+        const adventureTutorialStep = document.getElementById('adventure-tutorial-step');
+        const adventureTutorialNext = document.getElementById('adventure-tutorial-next');
+        const adventureTutorialSkip = document.getElementById('adventure-tutorial-skip');
+        let adventureTutorialIndex = 0;
+        const adventureTutorialPages = [
+            {title:'移動する',pc:'W・A・S・Dキーで前後左右に移動します。Shiftキーを押しながら前進するとダッシュできます。',screen:'画面左下のスティックを動かすと前後左右に移動します。画面のダッシュボタンも使えます。'},
+            {title:'周囲を見渡す',pc:'マウスを動かすと視点が変わります。周囲を見て、目印や建物を探してみましょう。',screen:'画面右側をスワイプすると視点が変わります。周囲を見て、目印や建物を探してみましょう。'},
+            {title:'スナイパーで狙う',pc:'右クリックを押している間、スコープを覗きます。照準を遠くの目標に合わせましょう。',screen:'AIMボタンを押すとスコープを覗けます。もう一度押すと通常視点に戻ります。'},
+            {title:'射撃とリロード',pc:'左クリックで射撃、Rキーでリロードします。弾数は画面左上で確認できます。',screen:'FIREボタンで射撃、RELOADボタンでリロードします。弾数は画面左上で確認できます。'},
+            {title:'任務を始める',pc:'案内人アリアの近くまで移動し、画面下の「F：案内人と話す」を押します。',screen:'案内人アリアの近くまで移動し、画面下の会話ボタンを押します。依頼を受けると最初の探索任務が始まります。'}
+        ];
         let adventureQuestState = 'not-started';
         let adventureBeaconCount = 0;
         const adventureBeaconMeshes = [];
@@ -1983,6 +2014,35 @@
         }
         // アドベンチャー関連UIの初期化より前に宣言し、初期化時のTDZエラーを防ぐ。
         let adventureMode = false;
+        function renderAdventureTutorial() {
+            if (!adventureTutorial || adventureTutorialIndex < 0 || adventureTutorialIndex >= adventureTutorialPages.length) {
+                adventureTutorial.style.display = 'none';
+                updateAdventureObjective();
+                return;
+            }
+            const page = adventureTutorialPages[adventureTutorialIndex];
+            adventureTutorialProgress.textContent = 'チュートリアル ' + (adventureTutorialIndex + 1) + ' / ' + adventureTutorialPages.length;
+            adventureTutorialTitle.textContent = page.title;
+            adventureTutorialStep.textContent = selectedControlMode === 'screen' ? page.screen : page.pc;
+            adventureTutorialNext.textContent = adventureTutorialIndex === adventureTutorialPages.length - 1 ? 'チュートリアル完了' : '次へ';
+            adventureTutorial.style.display = 'block';
+        }
+        function showAdventureTutorial() {
+            adventureTutorialIndex = 0;
+            renderAdventureTutorial();
+        }
+        function closeAdventureTutorial() {
+            adventureTutorialIndex = adventureTutorialPages.length;
+            adventureTutorial.style.display = 'none';
+            updateAdventureObjective();
+        }
+        adventureTutorialNext.addEventListener('click', () => {
+            if (adventureTutorialIndex < adventureTutorialPages.length - 1) adventureTutorialIndex++;
+            else { closeAdventureTutorial(); return; }
+            renderAdventureTutorial();
+        });
+        adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
+
         function updateAdventureObjective() {
             if (!adventureMode) { adventureHud.style.display='none'; return; }
             adventureHud.style.display='block';
@@ -3061,7 +3121,7 @@
             return { x: PLAYER_TEAM_SPAWN.x, z: PLAYER_TEAM_SPAWN.z };
         }
         function respawnPlayer() {
-            const spawn = findCityStartPosition();
+            const spawn = adventureMode ? {x:0,z:-14} : findCityStartPosition();
             playerEyeHeight = STANDING_EYE_HEIGHT;
             crouchInputHeld = false;
             slideTimer = 0;
@@ -3071,9 +3131,9 @@
             updatePlayerHealthUI();
             velocityY = 0;
             isGrounded = true;
-            // 敵側の右上を向く
-            yaw = -Math.PI / 2;
-            pitch = -0.35;
+            // 冒険モードでは初期拠点の案内人（北側）を向いて開始
+            yaw = adventureMode ? Math.PI : -Math.PI / 2;
+            pitch = -0.12;
             clearInputState();
             return spawn;
         }
@@ -4724,6 +4784,7 @@
             roleSkillButton.style.display = 'none';
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
+            showAdventureTutorial();
             if (selectedControlMode === 'pc' && document.body.requestPointerLock) {
                 renderer.domElement.focus?.();
                 document.body.requestPointerLock();
