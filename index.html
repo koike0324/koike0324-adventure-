@@ -2325,11 +2325,31 @@
                 addBox(0.045,0.24,0.05,0,-0.18,-0.12);
                 addBox(0.045,0.24,0.05,0,-0.18,0.10);
             } else if (type === 'knife') {
-                addBox(0.075,0.055,0.34,0,-0.02,0.10,grip);
-                addBox(0.20,0.045,0.07,0,0.02,-0.06,accent);
-                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09,0.025,0.52),new THREE.MeshStandardMaterial({color:0xc8d5df,metalness:0.9,roughness:0.2}));
-                blade.position.set(0,0.035,-0.34); model.add(blade);
-                addBox(0.10,0.035,0.08,0,0.02,-0.62,metal);
+                // ナイフ：銃のような箱型パーツを避け、刃・鍔・グリップを分けて表示
+                const handle = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.052,0.065,0.34,10),
+                    new THREE.MeshStandardMaterial({color:0x252b32,roughness:0.82})
+                );
+                handle.rotation.x = Math.PI / 2;
+                handle.position.set(0,-0.01,0.13);
+                model.add(handle);
+                addBox(0.19,0.045,0.055,0,0.015,-0.045,metal);
+                const bladeShape = new THREE.Shape();
+                bladeShape.moveTo(-0.045,0);
+                bladeShape.lineTo(0.045,0);
+                bladeShape.lineTo(0.035,-0.36);
+                bladeShape.lineTo(0,-0.53);
+                bladeShape.lineTo(-0.035,-0.36);
+                bladeShape.closePath();
+                const blade = new THREE.Mesh(
+                    new THREE.ShapeGeometry(bladeShape),
+                    new THREE.MeshStandardMaterial({color:0xdce7ef,metalness:0.92,roughness:0.18,side:THREE.DoubleSide})
+                );
+                blade.position.set(0,0.045,-0.065);
+                model.add(blade);
+                const bladeSpine = new THREE.Mesh(new THREE.BoxGeometry(0.012,0.018,0.40),dark);
+                bladeSpine.position.set(0,0.052,-0.25);
+                model.add(bladeSpine);
             } else if (type === 'shotgun') {
                 addBox(0.22,0.15,0.66,0,0.02,-0.06);
                 addBarrel(0.065,0.92,0,0.06,-0.72,dark);
@@ -2340,16 +2360,19 @@
                 addBox(0.12,0.05,0.10,0,0.13,0.18);
             }
 
-            reloadMagazineMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(0.13,0.24,0.14),
-                new THREE.MeshStandardMaterial({color:0x18222b,metalness:0.45,roughness:0.55})
-            );
-            reloadMagazineMesh.position.set(0,-0.20,type === 'pistol' ? 0.06 : type === 'sniper' ? 0.28 : 0.16);
-            reloadMagazineHome.copy(reloadMagazineMesh.position);
-            model.add(reloadMagazineMesh);
+            reloadMagazineMesh = null;
+            if (type !== 'knife') {
+                reloadMagazineMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.13,0.24,0.14),
+                    new THREE.MeshStandardMaterial({color:0x18222b,metalness:0.45,roughness:0.55})
+                );
+                reloadMagazineMesh.position.set(0,-0.20,type === 'pistol' ? 0.06 : type === 'sniper' ? 0.28 : 0.16);
+                reloadMagazineHome.copy(reloadMagazineMesh.position);
+                model.add(reloadMagazineMesh);
+            }
 
-            model.position.set(0.32,-0.28,-0.50);
-            model.scale.setScalar(type === 'pistol' ? 1 : 0.82);
+            model.position.set(type === 'knife' ? 0.34 : 0.32,type === 'knife' ? -0.30 : -0.28,type === 'knife' ? -0.46 : -0.50);
+            model.scale.setScalar(type === 'pistol' ? 1 : type === 'knife' ? 1.15 : 0.82);
             gunGroup.add(model);
             currentGunModel = model;
         }
@@ -2961,8 +2984,21 @@
             const now=Date.now()/1000;
             if(isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive) || now-lastShotTime<weapons.knife.fireRate) return;
             lastShotTime=now;
-            gunGroup.rotation.x=-0.65; gunGroup.rotation.y=-0.28; gunGroup.position.z=-0.12;
-            setTimeout(()=>{gunGroup.rotation.x=0;gunGroup.rotation.y=0;gunGroup.position.z=0;},180);
+            // 画面内でナイフを横方向に振る。中央を通るように滑らかに往復させる。
+            const swingStarted = performance.now();
+            const swingDuration = 230;
+            const animateKnifeSwing = (nowTime) => {
+                const progress = Math.min(1,(nowTime-swingStarted)/swingDuration);
+                const eased = Math.sin(progress*Math.PI);
+                gunGroup.rotation.set(-0.12*eased,0.08*eased,-1.05+2.1*progress);
+                gunGroup.position.set(0.34+0.08*eased,-0.30,-0.46-0.10*eased);
+                if(progress<1) requestAnimationFrame(animateKnifeSwing);
+                else {
+                    gunGroup.rotation.set(0,0,0);
+                    gunGroup.position.set(0,0,0);
+                }
+            };
+            requestAnimationFrame(animateKnifeSwing);
             const origin=camera.getWorldPosition(new THREE.Vector3());
             const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
             const ray=new THREE.Raycaster(origin,direction,0,2.8);
