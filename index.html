@@ -94,6 +94,9 @@
         .setting-row input { width: 100%; margin-top: 10px; accent-color: #36b9f2; }
         .settings-note { margin: 8px 0 0; color: #a9c8d8; font-size: 12px; line-height: 1.6; }
         #aim-toggle { display: none !important; }
+        #adventure-hud { display:none; position:fixed; left:18px; top:150px; z-index:90; width:min(310px,calc(100vw - 36px)); box-sizing:border-box; padding:12px 14px; border:1px solid rgba(255,220,130,.8); border-radius:11px; background:rgba(20,24,30,.88); color:#fff; font-size:13px; line-height:1.65; text-shadow:0 1px 2px #000; pointer-events:none; }
+        #adventure-hud strong { display:block; margin-bottom:4px; color:#ffdf8b; font-size:14px; }
+        #adventure-interact { display:none; position:fixed; left:50%; bottom:max(26px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:2147483000; padding:13px 20px; border:2px solid rgba(255,230,160,.9); border-radius:12px; background:rgba(72,53,24,.94); color:#fff; font-size:15px; font-weight:900; box-shadow:0 4px 16px rgba(0,0,0,.5); pointer-events:auto; touch-action:manipulation; }
 
         #online-open-button { width:min(280px,100%); margin:12px auto 0; padding:12px 18px; border:1px solid #53d5ff; border-radius:10px; background:rgba(22,120,170,.22); color:#eafaff; font-size:15px; font-weight:700; cursor:pointer; }
         #online-panel { display:none; margin:18px auto 0; padding:16px; max-width:390px; border:1px solid rgba(130,210,245,.35); border-radius:12px; background:rgba(2,12,24,.88); text-align:left; }
@@ -1031,6 +1034,7 @@
             <p id="start-description">ゲームモードと操作方法を選んでゲームを開始しよう。ピストルは最初から持っているよ。</p>
             <h2 id="mode-title">GAME MODE</h2>
             <div id="mode-options" role="group" aria-label="プレイ方法">
+                <button class="mode-option" type="button" data-mode="adventure" aria-pressed="false">🧭 アドベンチャー</button>
                 <button class="mode-option" type="button" data-mode="standard" aria-pressed="false">⚔️ 通常戦闘</button>
                 <button class="mode-option" type="button" data-mode="online" aria-pressed="false">🌐 オンライン戦</button>
                 <button class="mode-option" type="button" data-mode="training" aria-pressed="false">🎯 戦闘訓練</button>
@@ -1132,6 +1136,8 @@
 
     <div id="role-skill-notice" aria-live="polite"></div>
     <button id="role-skill-button" type="button">Q スキル</button>
+    <div id="adventure-hud" aria-live="polite"><strong>ADVENTURE LOG</strong><span id="adventure-objective">案内人を探そう</span></div>
+    <button id="adventure-interact" type="button">F：会話する</button>
     <div id="ui-layer">
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
@@ -1841,6 +1847,84 @@
             targets.push(t);
         }
 
+        // 冒険モード：案内人から依頼を受け、スナイパーで遠方の観測装置を起動する。
+        const adventureHud = document.getElementById('adventure-hud');
+        const adventureObjective = document.getElementById('adventure-objective');
+        const adventureInteractButton = document.getElementById('adventure-interact');
+        let adventureQuestState = 'not-started';
+        let adventureBeaconCount = 0;
+        const adventureBeaconMeshes = [];
+        const adventureGuideGroup = new THREE.Group();
+        const adventureGuidePosition = findOpenPosition(2);
+        adventureGuideGroup.position.set(adventureGuidePosition.x, getGroundHeightAt(adventureGuidePosition.x, adventureGuidePosition.z), adventureGuidePosition.z);
+        const guideBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.48,1.25,10), new THREE.MeshStandardMaterial({color:0x315d78,roughness:0.8}));
+        guideBody.position.y = 0.95;
+        adventureGuideGroup.add(guideBody);
+        const guideHead = new THREE.Mesh(new THREE.SphereGeometry(0.32,12,10), new THREE.MeshStandardMaterial({color:0xe0b78d,roughness:0.9}));
+        guideHead.position.y = 1.82;
+        adventureGuideGroup.add(guideHead);
+        const guideHat = new THREE.Mesh(new THREE.ConeGeometry(0.38,0.35,8), new THREE.MeshStandardMaterial({color:0xc69b42,roughness:0.8}));
+        guideHat.position.y = 2.18;
+        adventureGuideGroup.add(guideHat);
+        const guideMarker = new THREE.Mesh(new THREE.TorusGeometry(0.62,0.09,8,24), new THREE.MeshStandardMaterial({color:0xffd45e,emissive:0x9b6a12,emissiveIntensity:0.8}));
+        guideMarker.rotation.x = Math.PI / 2;
+        guideMarker.position.y = 2.65;
+        adventureGuideGroup.add(guideMarker);
+        scene.add(adventureGuideGroup);
+
+        for (let i = 0; i < 3; i++) {
+            let pos = findOpenPosition(2);
+            for (let attempt = 0; attempt < 40; attempt++) {
+                const candidate = findOpenPosition(2);
+                const farFromGuide = Math.hypot(candidate.x-adventureGuidePosition.x,candidate.z-adventureGuidePosition.z) > 24;
+                const farFromOthers = adventureBeaconMeshes.every(beacon => Math.hypot(candidate.x-beacon.position.x,candidate.z-beacon.position.z) > 18);
+                if (farFromGuide && farFromOthers) { pos = candidate; break; }
+            }
+            const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.9,1), new THREE.MeshStandardMaterial({color:0x54dfff,emissive:0x087ca8,emissiveIntensity:1.35,metalness:0.35,roughness:0.25}));
+            beacon.position.set(pos.x,getGroundHeightAt(pos.x,pos.z)+2.6,pos.z);
+            beacon.userData.isAdventureBeacon = true;
+            beacon.userData.beaconIndex = i;
+            beacon.visible = false;
+            scene.add(beacon);
+            const beaconRing = new THREE.Mesh(new THREE.TorusGeometry(1.25,0.045,6,24), new THREE.MeshBasicMaterial({color:0x8cecff}));
+            beaconRing.rotation.x = Math.PI/2;
+            beaconRing.position.copy(beacon.position);
+            beaconRing.userData.beaconRingFor = i;
+            beaconRing.visible = false;
+            scene.add(beaconRing);
+            beacon.userData.ring = beaconRing;
+            adventureBeaconMeshes.push(beacon);
+        }
+        function updateAdventureObjective() {
+            if (!adventureMode) { adventureHud.style.display='none'; return; }
+            adventureHud.style.display='block';
+            if (adventureQuestState === 'not-started') adventureObjective.textContent = '案内人を探して依頼を受けよう';
+            else if (adventureQuestState === 'active') adventureObjective.textContent = '観測装置をスナイパーで起動：' + adventureBeaconCount + ' / 3';
+            else adventureObjective.textContent = '案内人のところへ戻ろう（依頼達成！）';
+        }
+        function interactAdventure() {
+            if (!adventureMode || !gameStarted || isPaused) return;
+            const distance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
+            if (distance > 4.8) return;
+            if (adventureQuestState === 'not-started') {
+                adventureQuestState = 'active';
+                adventureBeaconMeshes.forEach(beacon => { beacon.visible=true; if(beacon.userData.ring) beacon.userData.ring.visible=true; });
+                showRoleSkillNotice('依頼開始：青い観測装置をスナイパーで3つ起動しよう');
+            } else if (adventureQuestState === 'active' && adventureBeaconCount >= 3) {
+                adventureQuestState = 'complete';
+                credits += 1000;
+                ownedWeapons.add('rifle');
+                showRoleSkillNotice('依頼達成！ライフルと報酬1000を獲得');
+            } else if (adventureQuestState === 'complete') {
+                showRoleSkillNotice('冒険の記録：最初の依頼を達成した！');
+            } else {
+                showRoleSkillNotice('観測装置の起動状況：' + adventureBeaconCount + ' / 3');
+            }
+            updateAdventureObjective();
+        }
+        adventureInteractButton.addEventListener('click', interactAdventure);
+        updateAdventureObjective();
+
         // 武器ごとの役割がはっきりするように性能を再調整
 
 
@@ -2012,6 +2096,7 @@
         let dashCarrySpeed = 0;
         const dashDirection = new THREE.Vector3();
         let trainingMode = false;
+        let adventureMode = false;
         let onlineBattleActive = false;
         let trainingShots = 0;
         let trainingHits = 0;
@@ -2183,6 +2268,7 @@
             }
             if (e.key.toLowerCase() === 'f') {
                 e.preventDefault();
+                interactAdventure();
                 useHealingStation();
             }
         });
@@ -2565,7 +2651,8 @@
                     }
                 });
             }
-            const candidates = [...blockers, ...targetMeshes, ...dummyMeshes, ...remoteMeshes]
+            const adventureMeshes = adventureMode && adventureQuestState === 'active' ? adventureBeaconMeshes.filter(beacon => beacon.visible) : [];
+            const candidates = [...blockers, ...targetMeshes, ...dummyMeshes, ...remoteMeshes, ...adventureMeshes]
                 .filter(object => object && object.isObject3D && typeof object.raycast === 'function');
             // ライフルだけ頭部の当たり判定を小さくする（見た目の頭の大きさは変えない）
             const rifleHeadMeshes = currentWeapon === 'rifle'
@@ -2641,6 +2728,22 @@
                         remoteDamage = Math.max(1, Math.round(pelletDamage * (1 - (hit.distance - 10) / 18)));
                     }
                     damagedPlayers.set(remotePlayerId, (damagedPlayers.get(remotePlayerId) || 0) + remoteDamage);
+                    continue;
+                }
+
+                if (hit.object.userData.isAdventureBeacon) {
+                    if (adventureMode && adventureQuestState === 'active') {
+                        if (currentWeapon !== 'sniper') {
+                            showRoleSkillNotice('この装置はスナイパーで狙おう');
+                        } else {
+                            const beacon = hit.object;
+                            beacon.visible = false;
+                            if (beacon.userData.ring) beacon.userData.ring.visible = false;
+                            adventureBeaconCount = Math.min(3, adventureBeaconCount + 1);
+                            updateAdventureObjective();
+                            showRoleSkillNotice('観測装置を起動：' + adventureBeaconCount + ' / 3');
+                        }
+                    }
                     continue;
                 }
 
@@ -4373,18 +4476,21 @@
                 onlineOpenButton.hidden = true;
                 const isTraining = selectedGameMode === 'training';
                 const isOnline = selectedGameMode === 'online';
-                combatModeStep.hidden = isTraining || isOnline;
+                const isAdventure = selectedGameMode === 'adventure';
+                combatModeStep.hidden = isTraining || isOnline || isAdventure;
                 roleStep.hidden = !isTraining;
-                startButton.hidden = !isTraining;
+                startButton.hidden = !(isTraining || isAdventure);
                 startBackButton.hidden = isOnline;
                 if (isOnline) {
                     modeStatus.textContent = 'オンライン戦：ルームコードまたは自動マッチングで参加';
                     onlinePanel.style.display = 'block';
                 } else {
-                    modeStatus.textContent = isTraining
-                        ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
-                        : '通常戦闘：チームデスマッチを選択してCPUとの試合を開始します';
-                    startButton.textContent = isTraining ? '訓練を開始' : 'GAME START';
+                    modeStatus.textContent = isAdventure
+                        ? '冒険モード：探索・依頼・スナイパーでの遠距離ギミックに挑戦'
+                        : isTraining
+                            ? '戦闘訓練：ゲームモード選択を省略してロール選択へ進みます'
+                            : '通常戦闘：チームデスマッチを選択してCPUとの試合を開始します';
+                    startButton.textContent = isAdventure ? '冒険を始める' : isTraining ? '訓練を開始' : 'GAME START';
                     startBackButton.hidden = false;
                 }
             });
@@ -4432,14 +4538,20 @@
             if (gameStarted) return;
             autoAimEnabled = true;
             trainingMode = selectedGameMode === 'training';
+            adventureMode = selectedGameMode === 'adventure';
             onlineBattleActive = selectedGameMode === 'online';
+            adventureQuestState = 'not-started';
+            adventureBeaconCount = 0;
+            adventureGuideGroup.visible = adventureMode;
+            adventureBeaconMeshes.forEach(beacon => { beacon.visible=false; if(beacon.userData.ring) beacon.userData.ring.visible=false; });
+            updateAdventureObjective();
             if (selectedGameMode !== 'online') delete document.body.dataset.onlineTeam;
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
-            currentWeapon = 'pistol';
-            ownedWeapons = new Set(['pistol']);
-            credits = trainingMode ? Infinity : 3000;
+            currentWeapon = adventureMode ? 'sniper' : 'pistol';
+            ownedWeapons = adventureMode ? new Set(['pistol','sniper']) : new Set(['pistol']);
+            credits = trainingMode ? Infinity : adventureMode ? 0 : 3000;
             trainingShopOpen = false;
             document.getElementById('pause-training-shop').style.display = 'none';
             Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
@@ -4454,7 +4566,7 @@
             respawnPlayer(true);
             // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
             dummies.forEach(dummy => { dummy.group.visible = !trainingMode && !onlineBattleActive; });
-            if (!trainingMode && !onlineBattleActive) startRoundMatch();
+            if (!trainingMode && !onlineBattleActive && !adventureMode) startRoundMatch();
             else {
                 roundModeActive=false;
                 roundHud.style.display='none';
@@ -4464,7 +4576,7 @@
                 buyPhaseActive=false;
                 if (buyCountdownInterval) { clearInterval(buyCountdownInterval); buyCountdownInterval=null; }
             }
-            document.body.dataset.combatMode = trainingMode ? 'training' : selectedCombatMode;
+            document.body.dataset.combatMode = adventureMode ? 'adventure' : trainingMode ? 'training' : selectedCombatMode;
             trainingTargetBases.length = 0;
             if (trainingMode) {
                 const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -4478,7 +4590,12 @@
                     trainingTargetBases.push(target);
                 });
             } else {
-                targets.forEach(target => { const pos = findOpenPosition(1); target.position.set(pos.x,2+Math.random()*4,pos.z); target.scale.set(1,1,1); });
+                targets.forEach(target => {
+                    const pos = findOpenPosition(1);
+                    target.position.set(pos.x,2+Math.random()*4,pos.z);
+                    target.scale.set(1,1,1);
+                    target.visible = !adventureMode;
+                });
             }
             gameStarted = true;
             document.getElementById('health-hud').hidden = false;
@@ -4664,6 +4781,23 @@
             }
 
             updateDummies(delta);
+            if (adventureMode) {
+                const guideDistance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
+                adventureGuideGroup.visible = true;
+                adventureGuideGroup.rotation.y += delta * 0.35;
+                guideMarker.rotation.z += delta * 1.2;
+                adventureInteractButton.style.display = guideDistance < 4.8 ? 'block' : 'none';
+                adventureInteractButton.textContent = adventureQuestState === 'not-started' ? 'F：案内人と話す' : adventureQuestState === 'active' && adventureBeaconCount >= 3 ? 'F：依頼を報告する' : adventureQuestState === 'complete' ? 'F：会話する' : 'F：進行状況を確認';
+                adventureBeaconMeshes.forEach((beacon,index) => {
+                    if (!beacon.visible) return;
+                    beacon.rotation.y += delta * (1.2 + index * 0.15);
+                    beacon.position.y = getGroundHeightAt(beacon.position.x,beacon.position.z) + 2.6 + Math.sin(clock.elapsedTime * 2 + index) * 0.18;
+                    if (beacon.userData.ring) beacon.userData.ring.position.y = beacon.position.y;
+                });
+            } else {
+                adventureInteractButton.style.display = 'none';
+                adventureGuideGroup.visible = false;
+            }
             nearbyHealingStation = null;
             let closestStationDistance = Infinity;
             for (const station of healingStations) {
