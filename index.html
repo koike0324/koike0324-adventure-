@@ -1346,6 +1346,8 @@
         }
         function getGroundHeightAt(x,z) {
             if(x < -105 || x > 125 || z < -105 || z > 125) return 0;
+            // 倉庫内部は床スラブの天面に合わせた一定の高さにする。
+            if(x>29.5 && x<46.5 && z>23.5 && z<36.5) return 0.355;
             const mound=(cx,cz,height,sx,sz)=>height*Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2)*1.25);
             let height =
                 mound(-42,24,2.7,22,22) +
@@ -1382,6 +1384,10 @@
         for(let iz=0;iz<terrainSegments;iz++){
             for(let ix=0;ix<terrainSegments;ix++){
                 const a=iz*(terrainSegments+1)+ix,b=a+1,c=a+terrainSegments+1,d=c+1;
+                const cellX=(terrainMinX+(terrainMaxX-terrainMinX)*(ix+0.5)/terrainSegments);
+                const cellZ=(terrainMinZ+(terrainMaxZ-terrainMinZ)*(iz+0.5)/terrainSegments);
+                // 倉庫の床面は別メッシュに任せ、地形メッシュとの重なりを作らない。
+                if(cellX>29 && cellX<47 && cellZ>23 && cellZ<37) continue;
                 chapterTerrainIndices.push(a,c,b,b,c,d);
             }
         }
@@ -2150,7 +2156,7 @@
         const warehouseX = 38, warehouseZ = 30;
         const warehouseBaseY = getGroundHeightAt(warehouseX,warehouseZ);
         const warehouseFloor = new THREE.Mesh(new THREE.BoxGeometry(18,0.35,14),warehouseDark);
-        warehouseFloor.position.set(warehouseX,warehouseBaseY+0.18,warehouseZ); warehouseGroup.add(warehouseFloor);
+        warehouseFloor.position.set(warehouseX,warehouseBaseY-0.175,warehouseZ); warehouseFloor.receiveShadow=true; warehouseGroup.add(warehouseFloor);
         const warehouseRoof = new THREE.Mesh(new THREE.BoxGeometry(18,0.45,14),warehouseMetal);
         warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
         for (const wall of [
@@ -3383,7 +3389,16 @@
                 {name:'console approach area',passed:safe(3.4,-11)},
                 {name:'console blocks movement',passed:blocked(3.4,-8)},
                 {name:'all three supply pickup spots',passed:chapterOneParts.every(part=>safe(part.position.x,part.position.z))},
-                {name:'camp-to-warehouse path',passed:pathSamples.every(Boolean)}
+                {name:'forest tree blocks movement',passed:blocked(62,8)},
+                {name:'camp-to-warehouse path',passed:pathSamples.every(Boolean)},
+                {name:'warehouse floor height matches player ground',passed:Math.abs(getGroundHeightAt(38,30)-0.355)<0.001},
+                {name:'terrain slopes remain gradual',passed:(()=>{
+                    let maxDelta=0;
+                    for(let z=-80;z<=100;z+=5) for(let x=-80;x<=115;x+=5){
+                        maxDelta=Math.max(maxDelta,Math.abs(getGroundHeightAt(x+1,z)-getGroundHeightAt(x,z)),Math.abs(getGroundHeightAt(x,z+1)-getGroundHeightAt(x,z)));
+                    }
+                    return maxDelta<0.35;
+                })()}
             ];
             const report={passed:checks.every(check=>check.passed),checks};
             window.chapterOneMapCollisionReport=report;
