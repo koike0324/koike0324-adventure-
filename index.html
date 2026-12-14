@@ -1969,6 +1969,8 @@
             beacon.userData.ring = beaconRing;
             adventureBeaconMeshes.push(beacon);
         }
+        // アドベンチャー状態は、初回HUD更新より前に初期化しておく。
+        let adventureMode = false;
         function updateAdventureObjective() {
             if (!adventureMode) { adventureHud.style.display='none'; return; }
             adventureHud.style.display='block';
@@ -2192,7 +2194,6 @@
         let dashCarrySpeed = 0;
         const dashDirection = new THREE.Vector3();
         let trainingMode = false;
-        let adventureMode = false;
         let onlineBattleActive = false;
         let trainingShots = 0;
         let trainingHits = 0;
