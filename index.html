@@ -2134,6 +2134,7 @@
             else if (chapterOneStage === 'collecting') adventureObjective.textContent = '古い倉庫を調査：通信部品 ' + chapterOnePartsCollected + ' / 3';
             else if (chapterOneStage === 'repair-ready') adventureObjective.textContent = 'ホープの拠点へ戻り、通信設備を修理しよう';
             else if (chapterOneStage === 'return-to-guide') adventureObjective.textContent = 'アリアに修理完了を報告しよう';
+            else if (chapterTwoStage === 'travel-to-city') adventureObjective.textContent = '荒廃した街へ向かう道で敵を撃退しよう';
             else if (chapterTwoStage === 'available') adventureObjective.textContent = 'アリアと話して、第2章「森に残された観測網」を始めよう';
             else if (chapterTwoStage === 'find-sniper') adventureObjective.textContent = '第2章：森の物資箱を探してスナイパーを入手しよう';
             else if (chapterTwoStage === 'find-beacons') adventureObjective.textContent = '森の観測装置をスナイパーで起動：' + adventureBeaconCount + ' / 3';
@@ -2179,9 +2180,31 @@
             }
             updateAdventureObjective();
         }
+        let chapterOneRoadEncounterStarted = false;
+        function startChapterOneRoadEncounter(){
+            if(chapterOneRoadEncounterStarted) return;
+            chapterOneRoadEncounterStarted=true;
+            chapterTwoStage='travel-to-city';
+            showRoleSkillNotice('アリア「街へ向かう途中に敵がいるわ。ナイフで切り抜けて！」');
+            const guards=[[-4,-39],[5,-45]];
+            guards.forEach((pos,index)=>{
+                const guard=createDummy(pos[0],pos[1]);
+                guard.aiSlot=index+1;
+                configureCpuLoadout(guard);
+                guard.maxHealth=58; guard.health=58;
+                guard.area='plains'; guard.spawnCenter={x:pos[0],z:pos[1]};
+                guard.isAlive=true; guard.respawnTimer=0;
+                guard.attackTimer=2.8+index*0.8;
+                guard.cpuWeapon='pistol';
+                guard.group.traverse(obj=>{if(obj.isMesh && obj.material && obj.material.color) obj.material.color.setHex(0x76534a);});
+                dummies.push(guard);
+            });
+            updateAdventureObjective();
+        }
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
             document.getElementById('chapter-one-signal').style.display='none';
             chapterOneStage='complete'; chapterTwoStage='available';
+            startChapterOneRoadEncounter();
             showRoleSkillNotice('第1章クリア！次の調査に進もう');
             updateAdventureObjective();
         });
