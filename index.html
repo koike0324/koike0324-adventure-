@@ -1917,7 +1917,7 @@
         let chapterOneRepairConsole = null;
         const adventureBeaconMeshes = [];
         const adventureGuideGroup = new THREE.Group();
-        const adventureGuidePosition = {x:0,z:-8};
+        const adventureGuidePosition = {x:0,z:-10};
         adventureGuideGroup.position.set(adventureGuidePosition.x, getGroundHeightAt(adventureGuidePosition.x, adventureGuidePosition.z), adventureGuidePosition.z);
         const guideBody = new THREE.Mesh(new THREE.CylinderGeometry(0.38,0.48,1.25,10), new THREE.MeshStandardMaterial({color:0x315d78,roughness:0.8}));
         guideBody.position.y = 0.95;
@@ -2081,7 +2081,7 @@
         function getAdventureInteractionTarget() {
             if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide') {
                 const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
-                return distance<4.8 ? {type:'guide',distance} : null;
+                return distance<6.5 ? {type:'guide',distance} : null;
             }
             if (chapterOneStage === 'collecting') {
                 let nearest=null, nearestDistance=3.8;
