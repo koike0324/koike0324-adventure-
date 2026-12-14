@@ -1695,6 +1695,7 @@
         }
 
         const weapons = {
+            knife:   { maxAmmo: 0, reloadTime: 0, damage: 42, fireRate: 0.55, spreadAngle: 0, aimSpread: 0, range: 2.8, isAutomatic: false },
             pistol:  { maxAmmo: 12, reloadTime: 1.05, damage: 15, fireRate: 0.28, spreadAngle: 0.012, aimSpread: 0.006, range: 55, isAutomatic: true },
             rifle:   { maxAmmo: 30, reloadTime: 1.55, damage: 9, fireRate: 0.12, spreadAngle: 0.018, aimSpread: 0.009, range: 85, isAutomatic: true },
             sniper:  { maxAmmo: 5, reloadTime: 2.15, damage: 56, fireRate: 1.15, spreadAngle: 0.003, aimSpread: 0.0005, range: 180, isAutomatic: false },
@@ -2154,7 +2155,10 @@
         }
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
             document.getElementById('chapter-one-signal').style.display='none';
-            chapterOneStage='complete'; chapterTwoStage='available'; updateAdventureObjective();
+            chapterOneStage='complete'; chapterTwoStage='available';
+            ownedWeapons.add('sniper');
+            showRoleSkillNotice('スナイパーを入手した！武器切替ボタンでナイフと切り替えられるよ');
+            updateAdventureObjective();
         });
         document.getElementById('chapter-two-clear-close').addEventListener('click',()=>{
             document.getElementById('chapter-two-clear').style.display='none';
@@ -2166,7 +2170,7 @@
         // 武器ごとの役割がはっきりするように性能を再調整
 
 
-        const WEAPON_NAMES = { pistol: 'ピストル', rifle: 'ライフル', sniper: 'スナイパー', shotgun: 'ショットガン' };
+        const WEAPON_NAMES = { knife: 'ナイフ', pistol: 'ピストル', rifle: 'ライフル', sniper: 'スナイパー', shotgun: 'ショットガン' };
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
         let credits = 3000;
@@ -2272,6 +2276,12 @@
                 addBox(0.055,0.05,0.12,0,0.22,-0.56);
                 addBox(0.045,0.24,0.05,0,-0.18,-0.12);
                 addBox(0.045,0.24,0.05,0,-0.18,0.10);
+            } else if (type === 'knife') {
+                addBox(0.075,0.055,0.34,0,-0.02,0.10,grip);
+                addBox(0.20,0.045,0.07,0,0.02,-0.06,accent);
+                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09,0.025,0.52),new THREE.MeshStandardMaterial({color:0xc8d5df,metalness:0.9,roughness:0.2}));
+                blade.position.set(0,0.035,-0.34); model.add(blade);
+                addBox(0.10,0.035,0.08,0,0.02,-0.62,metal);
             } else if (type === 'shotgun') {
                 addBox(0.22,0.15,0.66,0,0.02,-0.06);
                 addBarrel(0.065,0.92,0,0.06,-0.72,dark);
@@ -2899,7 +2909,29 @@
             }, 420);
         }
 
+        function meleeAttack() {
+            const now=Date.now()/1000;
+            if(isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive) || now-lastShotTime<weapons.knife.fireRate) return;
+            lastShotTime=now;
+            gunGroup.rotation.x=-0.65; gunGroup.rotation.y=-0.28; gunGroup.position.z=-0.12;
+            setTimeout(()=>{gunGroup.rotation.x=0;gunGroup.rotation.y=0;gunGroup.position.z=0;},180);
+            const origin=camera.getWorldPosition(new THREE.Vector3());
+            const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).normalize();
+            const ray=new THREE.Raycaster(origin,direction,0,2.8);
+            const meshes=[];
+            for(const dummy of dummies){if(!dummy.isAlive || trainingMode || (roundModeActive&&dummy.team===playerTeam))continue;meshes.push(dummy.body,dummy.head,dummy.leftArm,dummy.rightArm,dummy.leftLeg,dummy.rightLeg);}
+            const remoteMeshes=[];
+            for(const [id,avatar] of remoteAvatars){if(!avatar.visible)continue;avatar.traverse(m=>{if(m.isMesh){m.userData.remotePlayerId=id;remoteMeshes.push(m);}});}
+            const hit=ray.intersectObjects([...meshes,...remoteMeshes],false)[0];
+            if(hit){
+                const remoteId=hit.object.userData.remotePlayerId;
+                if(remoteId) damagedPlayers.set(remoteId,(damagedPlayers.get(remoteId)||0)+weapons.knife.damage);
+                else {const dummy=dummies.find(d=>d.isAlive&&[d.body,d.head,d.leftArm,d.rightArm,d.leftLeg,d.rightLeg].includes(hit.object));if(dummy){dummy.health-=weapons.knife.damage;dummy.hitFlashTimer=dummy.hitFlashDuration;dummy.reactionTimer=1.2;damagedDummies.set(dummy,(damagedDummies.get(dummy)||0)+weapons.knife.damage);}}
+            }
+        }
+
         function shoot() {
+            if(currentWeapon==='knife'){meleeAttack();return;}
             if (isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive)) return;
             const weapon = weapons[currentWeapon];
             if ((!trainingMode && ammo <= 0) || isReloading) return;
@@ -3099,6 +3131,7 @@
 
         function equipWeapon(id) {
             if (!ownedWeapons.has(id) || !weapons[id]) return false;
+            if (adventureMode && chapterOneStage !== 'complete' && id === 'sniper') return false;
             ammoByWeapon[currentWeapon] = ammo;
             currentWeapon = id;
             ammo = ammoByWeapon[currentWeapon] ?? weapons[currentWeapon].maxAmmo;
@@ -3106,7 +3139,7 @@
             gunGroup.position.y = 0; gunGroup.position.z = 0;
             updateShotgunReticle();
             document.getElementById('weapon-display').innerText = WEAPON_NAMES[currentWeapon].toUpperCase();
-            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
+            document.getElementById('ammo-display').innerText = currentWeapon === 'knife' ? 'MELEE' : trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon); setAiming(false);
             return true;
         }
@@ -3118,7 +3151,7 @@
         }
 
         function startReload() {
-            if (trainingMode) return;
+            if (trainingMode || currentWeapon === 'knife') return;
             const weapon = weapons[currentWeapon];
             if (!isReloading && ammo < weapon.maxAmmo) {
                 isReloading = true;
@@ -4884,16 +4917,16 @@
             document.body.classList.toggle('training-mode', trainingMode);
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
-            currentWeapon = adventureMode ? 'sniper' : 'pistol';
-            ownedWeapons = adventureMode ? new Set(['pistol','sniper']) : new Set(['pistol']);
+            currentWeapon = adventureMode ? 'knife' : 'pistol';
+            ownedWeapons = adventureMode ? new Set(['knife']) : new Set(['pistol']);
             credits = trainingMode ? Infinity : adventureMode ? 0 : 3000;
             trainingShopOpen = false;
             document.getElementById('pause-training-shop').style.display = 'none';
             Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
-            ammo = ammoByWeapon[currentWeapon];
+            ammo = currentWeapon === 'knife' ? 0 : ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
-            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
+            document.getElementById('ammo-display').innerText = currentWeapon === 'knife' ? 'MELEE' : trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
             createGunModel(currentWeapon);
             updateShotgunReticle();
             setAiming(false);
