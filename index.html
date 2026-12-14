@@ -98,11 +98,11 @@
         #adventure-hud strong { display:block; margin-bottom:4px; color:#ffdf8b; font-size:14px; }
         #adventure-interact { display:none; position:fixed; left:50%; bottom:max(100px,calc(100px + env(safe-area-inset-bottom))); transform:translateX(-50%); z-index:2147483647; padding:13px 20px; border:2px solid rgba(255,230,160,.9); border-radius:12px; background:rgba(72,53,24,.94); color:#fff; font-size:15px; font-weight:900; box-shadow:0 4px 16px rgba(0,0,0,.5); pointer-events:auto; touch-action:manipulation; }
         #adventure-tutorial { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:2147483001; width:min(520px,calc(100vw - 28px)); box-sizing:border-box; padding:18px; border:1px solid rgba(105,210,255,.8); border-radius:14px; background:rgba(5,15,28,.96); color:#f4faff; box-shadow:0 12px 38px rgba(0,0,0,.55); pointer-events:auto; }
-        #chapter-one-signal { display:none; position:fixed; inset:0; z-index:2147483002; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; background:rgba(0,0,0,.82); color:#f4faff; pointer-events:auto; }
-        #chapter-one-signal-panel { width:min(560px,100%); padding:24px; border:1px solid rgba(100,220,255,.75); border-radius:14px; background:linear-gradient(145deg,#101d2b,#07111c); box-shadow:0 16px 50px rgba(0,0,0,.6); }
-        #chapter-one-signal h2 { margin:0 0 14px; color:#8fe7ff; letter-spacing:1px; }
-        #chapter-one-signal p { line-height:1.85; white-space:pre-line; }
-        #chapter-one-signal button { display:block; margin:18px 0 0 auto; padding:12px 20px; border:0; border-radius:8px; background:#1689b9; color:white; font-weight:800; cursor:pointer; }
+        #chapter-one-signal, #chapter-two-clear { display:none; position:fixed; inset:0; z-index:2147483002; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; background:rgba(0,0,0,.82); color:#f4faff; pointer-events:auto; }
+        #chapter-one-signal-panel, #chapter-two-clear-panel { width:min(560px,100%); padding:24px; border:1px solid rgba(100,220,255,.75); border-radius:14px; background:linear-gradient(145deg,#101d2b,#07111c); box-shadow:0 16px 50px rgba(0,0,0,.6); }
+        #chapter-one-signal h2, #chapter-two-clear h2 { margin:0 0 14px; color:#8fe7ff; letter-spacing:1px; }
+        #chapter-one-signal p, #chapter-two-clear p { line-height:1.85; white-space:pre-line; }
+        #chapter-one-signal button, #chapter-two-clear button { display:block; margin:18px 0 0 auto; padding:12px 20px; border:0; border-radius:8px; background:#1689b9; color:white; font-weight:800; cursor:pointer; }
         #adventure-tutorial h2 { margin:0 0 8px; color:#8edfff; font-size:19px; }
         #adventure-tutorial-step { min-height:64px; margin:0 0 14px; line-height:1.75; font-size:14px; white-space:pre-line; }
         #adventure-tutorial-progress { margin:0 0 8px; color:#9bb7c8; font-size:11px; letter-spacing:1px; }
@@ -1180,6 +1180,16 @@
             <button id="chapter-one-signal-close" type="button">通信を記録する</button>
         </div>
     </section>
+    <section id="chapter-two-clear" role="dialog" aria-modal="true" aria-labelledby="chapter-two-clear-title">
+        <div id="chapter-two-clear-panel" style="width:min(560px,100%);padding:24px;border:1px solid rgba(100,220,255,.75);border-radius:14px;background:linear-gradient(145deg,#101d2b,#07111c);box-shadow:0 16px 50px rgba(0,0,0,.6);">
+            <p>CHAPTER 2 CLEAR</p>
+            <h2 id="chapter-two-clear-title" style="color:#8fe7ff;">森に残された観測網</h2>
+            <p>アリア「3つの観測装置が全部動いたわ。これで信号の発信方向がわかった」</p>
+            <p>観測データには、都市の地下から発信された別の信号が記録されていた。</p>
+            <p>次の手がかりは、廃墟都市の地下施設にあるようだ。</p>
+            <button id="chapter-two-clear-close" type="button">記録を保存する</button>
+        </div>
+    </section>
     <div id="ui-layer">
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
@@ -1913,6 +1923,7 @@
         let adventureQuestState = 'not-started';
         let adventureBeaconCount = 0;
         let chapterOneStage = 'not-started';
+        let chapterTwoStage = 'locked';
         let chapterOnePartsCollected = 0;
         const chapterOneParts = [];
         let chapterOneRepairConsole = null;
@@ -2080,7 +2091,7 @@
         adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
 
         function getAdventureInteractionTarget() {
-            if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide') {
+            if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide' || chapterTwoStage === 'available' || chapterTwoStage === 'return-to-guide') {
                 const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 return distance<10 ? {type:'guide',distance} : null;
             }
@@ -2106,13 +2117,25 @@
             else if (chapterOneStage === 'collecting') adventureObjective.textContent = '古い倉庫を調査：通信部品 ' + chapterOnePartsCollected + ' / 3';
             else if (chapterOneStage === 'repair-ready') adventureObjective.textContent = 'ホープの拠点へ戻り、通信設備を修理しよう';
             else if (chapterOneStage === 'return-to-guide') adventureObjective.textContent = 'アリアに修理完了を報告しよう';
+            else if (chapterTwoStage === 'available') adventureObjective.textContent = 'アリアと話して、第2章「森に残された観測網」を始めよう';
+            else if (chapterTwoStage === 'find-beacons') adventureObjective.textContent = '森の観測装置をスナイパーで起動：' + adventureBeaconCount + ' / 3';
+            else if (chapterTwoStage === 'return-to-guide') adventureObjective.textContent = 'ホープの拠点に戻り、アリアに報告しよう';
+            else if (chapterTwoStage === 'complete') adventureObjective.textContent = '第2章クリア：次の手がかりは廃墟都市の地下だ';
             else adventureObjective.textContent = '第1章クリア：次の目的地は廃墟都市だ';
         }
         function interactAdventure() {
             if (!adventureMode || !gameStarted || isPaused) return;
             const target=getAdventureInteractionTarget();
             if (!target) return;
-            if(target.type==='guide' && chapterOneStage==='not-started'){
+            if(target.type==='guide' && chapterTwoStage==='available'){
+                chapterTwoStage='find-beacons'; adventureQuestState='active'; adventureBeaconCount=0;
+                adventureBeaconMeshes.forEach(beacon=>{beacon.visible=true;if(beacon.userData.ring)beacon.userData.ring.visible=true;});
+                showRoleSkillNotice('アリア「森の各地に残る観測装置を3つ起動して。スナイパーで装置の光る部分を狙ってね」');
+            } else if(target.type==='guide' && chapterTwoStage==='return-to-guide'){
+                chapterTwoStage='complete'; adventureQuestState='complete'; credits+=800;
+                showRoleSkillNotice('アリア「観測データを受け取ったわ。次は都市の地下を調べましょう」');
+                document.getElementById('chapter-two-clear').style.display='flex';
+            } else if(target.type==='guide' && chapterOneStage==='not-started'){
                 chapterOneStage='collecting'; adventureQuestState='active';
                 showRoleSkillNotice('アリア「森の近くに古い倉庫があるわ。通信設備の部品を3つ探してきて」');
             } else if(target.type==='part' && chapterOneStage==='collecting'){
@@ -2131,7 +2154,11 @@
         }
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
             document.getElementById('chapter-one-signal').style.display='none';
-            chapterOneStage='complete'; updateAdventureObjective();
+            chapterOneStage='complete'; chapterTwoStage='available'; updateAdventureObjective();
+        });
+        document.getElementById('chapter-two-clear-close').addEventListener('click',()=>{
+            document.getElementById('chapter-two-clear').style.display='none';
+            updateAdventureObjective();
         });
         adventureInteractButton.addEventListener('click', interactAdventure);
         updateAdventureObjective();
@@ -2994,8 +3021,12 @@
                             beacon.visible = false;
                             if (beacon.userData.ring) beacon.userData.ring.visible = false;
                             adventureBeaconCount = Math.min(3, adventureBeaconCount + 1);
+                            if(adventureBeaconCount>=3 && chapterTwoStage==='find-beacons'){
+                                chapterTwoStage='return-to-guide';
+                                adventureQuestState='return-to-guide';
+                            }
                             updateAdventureObjective();
-                            showRoleSkillNotice('観測装置を起動：' + adventureBeaconCount + ' / 3');
+                            showRoleSkillNotice(adventureBeaconCount>=3?'観測装置を3つ起動した！アリアに報告しよう':'観測装置を起動：' + adventureBeaconCount + ' / 3');
                         }
                     }
                     continue;
@@ -4842,6 +4873,7 @@
             adventureQuestState = 'not-started';
             adventureBeaconCount = 0;
             chapterOneStage='not-started';
+            chapterTwoStage='locked';
             chapterOnePartsCollected=0;
             chapterOneParts.forEach(part=>{part.visible=true;});
             chapterOneRepairConsole.visible=true;
@@ -5114,7 +5146,7 @@
                 guideMarker.rotation.z += delta * 1.2;
                 const interactionTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=interactionTarget?'block':'none';
-                if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する';
+                if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterTwoStage==='available'?'F：第2章を始める':(chapterTwoStage==='return-to-guide'?'F：アリアに報告する':(chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する'));
                 else if(interactionTarget?.type==='part') adventureInteractButton.textContent='F：通信部品を回収';
                 else if(interactionTarget?.type==='console') adventureInteractButton.textContent='F：通信設備を修理';
                 adventureBeaconMeshes.forEach((beacon,index) => {
