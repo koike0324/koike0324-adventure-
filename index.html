@@ -2031,6 +2031,16 @@
             part.position.set(pos.x,getGroundHeightAt(pos.x,pos.z),pos.z);
             part.userData.chapterPartIndex=index; scene.add(part); chapterOneParts.push(part);
         });
+        // 第1章の探索中に見つけるスナイパー入り物資箱
+        chapterOneSniperPickup=new THREE.Group();
+        const sniperCase=new THREE.Mesh(new THREE.BoxGeometry(1.25,0.72,0.85),new THREE.MeshStandardMaterial({color:0x344b3d,metalness:0.35,roughness:0.7}));
+        sniperCase.position.y=0.42; chapterOneSniperPickup.add(sniperCase);
+        const sniperCaseTop=new THREE.Mesh(new THREE.BoxGeometry(1.28,0.12,0.88),new THREE.MeshStandardMaterial({color:0x718b62,metalness:0.3,roughness:0.55}));
+        sniperCaseTop.position.y=0.84; chapterOneSniperPickup.add(sniperCaseTop);
+        const sniperCaseMark=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.045,6,20),new THREE.MeshBasicMaterial({color:0x8fe7ff}));
+        sniperCaseMark.rotation.x=Math.PI/2; sniperCaseMark.position.set(0,1.08,0); chapterOneSniperPickup.add(sniperCaseMark);
+        chapterOneSniperPickup.position.set(44,getGroundHeightAt(44,31),31); scene.add(chapterOneSniperPickup);
+
         chapterOneRepairConsole=new THREE.Group();
         const consoleBase=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.5,0.9),new THREE.MeshStandardMaterial({color:0x46545d,metalness:0.6,roughness:0.65}));
         consoleBase.position.y=0.75; chapterOneRepairConsole.add(consoleBase);
