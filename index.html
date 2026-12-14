@@ -1058,12 +1058,12 @@
                 <button class="role-option" type="button" data-role="controller" aria-pressed="false">☁️ コントローラー</button>
             </div>
             <p id="role-skill-status" aria-live="polite">専用スキル：ラッシュ — 前方へ素早くダッシュする（Qキー／スキルボタン）</p>
-            <h2 id="control-title">CONTROL TYPE</h2>
+            <h2 id="control-title">操作する端末を選択</h2>
             <div id="control-options" role="group" aria-label="操作方法">
-                <button class="control-option selected" type="button" data-control="pc" aria-pressed="true">⌨️ PCで操作</button>
-                <button class="control-option" type="button" data-control="screen" aria-pressed="false">📱 画面で操作</button>
+                <button class="control-option selected" type="button" data-control="pc" aria-pressed="true">💻 パソコンで操作</button>
+                <button class="control-option" type="button" data-control="screen" aria-pressed="false">📱 タブレットで操作</button>
             </div>
-            <p id="control-status" aria-live="polite">選択中：PCで操作</p>
+            <p id="control-status" aria-live="polite">選択中：パソコンで操作</p>
             <button id="settings-toggle" class="online-action secondary" type="button" aria-expanded="false">⚙️ 設定</button>
             <section id="game-settings" aria-label="ゲーム設定" hidden>
                 <h2>GAME SETTINGS</h2>
@@ -4262,8 +4262,8 @@
                     option.setAttribute('aria-pressed', String(isSelected));
                 });
                 controlStatus.textContent = selectedControlMode === 'pc'
-                    ? '選択中：PCで操作（WASD・マウス）'
-                    : '選択中：画面で操作（画面上のボタン）';
+                    ? '選択中：パソコンで操作（WASD・マウス）'
+                    : '選択中：タブレットで操作（画面上のボタン）';
             });
         });
         const roleDefinitions = {
