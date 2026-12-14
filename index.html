@@ -1356,7 +1356,7 @@
                 mound(-66,-52,1.9,24,22);
             const campDistance=Math.hypot(x,z+8);
             const warehouseDistance=Math.hypot(x-38,z-30);
-            const pathDistance=chapterOneDistanceToSegment(x,z,0,-8,38,30);
+            const pathDistance=chapterOneDistanceToSegment(x,z,0,-8,38,23);
             const flatFactor =
                 chapterOneSmoothstep(10,24,campDistance) *
                 chapterOneSmoothstep(9,19,warehouseDistance) *
@@ -2140,9 +2140,9 @@
             colliders.push({minX:cratePos[0]-0.625,maxX:cratePos[0]+0.625,minZ:cratePos[1]-0.625,maxZ:cratePos[1]+0.625,minY:0,height:1.1,width:1.25,depth:1.25});
         }
         const chapterPathMat=new THREE.MeshStandardMaterial({color:0x9b8a69,roughness:1});
-        const campToWarehousePath=new THREE.Mesh(new THREE.PlaneGeometry(55,5),chapterPathMat);
-        campToWarehousePath.rotation.set(-Math.PI/2,-Math.PI/4,0);
-        campToWarehousePath.position.set(19,0.055,11);
+        const campToWarehousePath=new THREE.Mesh(new THREE.PlaneGeometry(49,5),chapterPathMat);
+        campToWarehousePath.rotation.set(-Math.PI/2,-0.684,0);
+        campToWarehousePath.position.set(19,0.055,7.5);
         campToWarehousePath.receiveShadow=true; campToWarehousePath.userData.blocksShots=false; scene.add(campToWarehousePath);
         const warehouseToForestPath=new THREE.Mesh(new THREE.PlaneGeometry(38,3.8),chapterPathMat);
         warehouseToForestPath.rotation.set(-Math.PI/2,-Math.PI/4,0);
@@ -2162,9 +2162,9 @@
         for (const wall of [
             {x:warehouseX-9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
             {x:warehouseX+9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
-            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ-7,w:18,h:5.2,d:0.45},
-            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45},
-            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45}
+            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ-7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ-7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ+7,w:18,h:5.2,d:0.45}
         ]) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(wall.w,wall.h,wall.d),warehouseMetal);
             mesh.position.set(wall.x,wall.y,wall.z); warehouseGroup.add(mesh);
@@ -2175,9 +2175,9 @@
         for(const wall of [
             {x:warehouseX-9,z:warehouseZ,w:0.45,d:14},
             {x:warehouseX+9,z:warehouseZ,w:0.45,d:14},
-            {x:warehouseX,z:warehouseZ-7,w:18,d:0.45},
-            {x:warehouseX-5.2,z:warehouseZ+7,w:7.6,d:0.45},
-            {x:warehouseX+5.2,z:warehouseZ+7,w:7.6,d:0.45}
+            {x:warehouseX-5.2,z:warehouseZ-7,w:7.6,d:0.45},
+            {x:warehouseX+5.2,z:warehouseZ-7,w:7.6,d:0.45},
+            {x:warehouseX,z:warehouseZ+7,w:18,d:0.45}
         ]){
             colliders.push({minX:wall.x-wall.w/2,maxX:wall.x+wall.w/2,minZ:wall.z-wall.d/2,maxZ:wall.z+wall.d/2,minY:warehouseBaseY,height:5.2,width:wall.w,depth:wall.d});
         }
@@ -3379,12 +3379,12 @@
             const pathSamples=[];
             for(let i=0;i<=12;i++){
                 const t=i/12;
-                pathSamples.push(safe(38*t,-8+38*t));
+                pathSamples.push(safe(38*t,-8+31*t));
             }
             const checks=[
                 {name:'player spawn',passed:safe(0,-14)},
                 {name:'Aria interaction area',passed:safe(0,-8)},
-                {name:'warehouse doorway',passed:safe(38,37)},
+                {name:'warehouse doorway',passed:safe(38,23)},
                 {name:'warehouse wall blocks movement',passed:blocked(29,30)},
                 {name:'console approach area',passed:safe(3.4,-11)},
                 {name:'console blocks movement',passed:blocked(3.4,-8)},
