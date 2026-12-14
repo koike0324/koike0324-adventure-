@@ -98,6 +98,11 @@
         #adventure-hud strong { display:block; margin-bottom:4px; color:#ffdf8b; font-size:14px; }
         #adventure-interact { display:none; position:fixed; left:50%; bottom:max(26px,env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:2147483000; padding:13px 20px; border:2px solid rgba(255,230,160,.9); border-radius:12px; background:rgba(72,53,24,.94); color:#fff; font-size:15px; font-weight:900; box-shadow:0 4px 16px rgba(0,0,0,.5); pointer-events:auto; touch-action:manipulation; }
         #adventure-tutorial { display:none; position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:2147483001; width:min(520px,calc(100vw - 28px)); box-sizing:border-box; padding:18px; border:1px solid rgba(105,210,255,.8); border-radius:14px; background:rgba(5,15,28,.96); color:#f4faff; box-shadow:0 12px 38px rgba(0,0,0,.55); pointer-events:auto; }
+        #chapter-one-signal { display:none; position:fixed; inset:0; z-index:2147483002; align-items:center; justify-content:center; padding:20px; box-sizing:border-box; background:rgba(0,0,0,.82); color:#f4faff; pointer-events:auto; }
+        #chapter-one-signal-panel { width:min(560px,100%); padding:24px; border:1px solid rgba(100,220,255,.75); border-radius:14px; background:linear-gradient(145deg,#101d2b,#07111c); box-shadow:0 16px 50px rgba(0,0,0,.6); }
+        #chapter-one-signal h2 { margin:0 0 14px; color:#8fe7ff; letter-spacing:1px; }
+        #chapter-one-signal p { line-height:1.85; white-space:pre-line; }
+        #chapter-one-signal button { display:block; margin:18px 0 0 auto; padding:12px 20px; border:0; border-radius:8px; background:#1689b9; color:white; font-weight:800; cursor:pointer; }
         #adventure-tutorial h2 { margin:0 0 8px; color:#8edfff; font-size:19px; }
         #adventure-tutorial-step { min-height:64px; margin:0 0 14px; line-height:1.75; font-size:14px; white-space:pre-line; }
         #adventure-tutorial-progress { margin:0 0 8px; color:#9bb7c8; font-size:11px; letter-spacing:1px; }
@@ -1164,6 +1169,17 @@
             <button id="adventure-tutorial-next" type="button">次へ</button>
         </div>
     </section>
+    <section id="chapter-one-signal" role="dialog" aria-modal="true" aria-labelledby="chapter-one-signal-title">
+        <div id="chapter-one-signal-panel">
+            <p>CHAPTER 1 CLEAR</p>
+            <h2 id="chapter-one-signal-title">謎の救難信号</h2>
+            <p>……こちら、都市東部の中継地点。応答できる者はいるか。</p>
+            <p>繰り返す。旧通信網に接続した探索員へ。</p>
+            <p>「君の名前を知っている。あの停戦の日、何が起きたのかを話したい」</p>
+            <p>通信はそこで途切れた。発信源は、廃墟都市の方向だ。</p>
+            <button id="chapter-one-signal-close" type="button">通信を記録する</button>
+        </div>
+    </section>
     <div id="ui-layer">
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
@@ -1970,6 +1986,10 @@
         ];
         let adventureQuestState = 'not-started';
         let adventureBeaconCount = 0;
+        let chapterOneStage = 'not-started';
+        let chapterOnePartsCollected = 0;
+        const chapterOneParts = [];
+        let chapterOneRepairConsole = null;
         const adventureBeaconMeshes = [];
         const adventureGuideGroup = new THREE.Group();
         const adventureGuidePosition = {x:0,z:-8};
@@ -1988,6 +2008,45 @@
         guideMarker.position.y = 2.65;
         adventureGuideGroup.add(guideMarker);
         scene.add(adventureGuideGroup);
+
+        // 第1章「新しい生活」：森のそばの古い倉庫と通信部品を配置する。
+        const warehouseGroup = new THREE.Group();
+        const warehouseMetal = new THREE.MeshStandardMaterial({color:0x596b72,metalness:0.55,roughness:0.72});
+        const warehouseDark = new THREE.MeshStandardMaterial({color:0x26343a,metalness:0.35,roughness:0.85});
+        const warehouseX = 38, warehouseZ = 30;
+        const warehouseBaseY = getGroundHeightAt(warehouseX,warehouseZ);
+        const warehouseFloor = new THREE.Mesh(new THREE.BoxGeometry(18,0.35,14),warehouseDark);
+        warehouseFloor.position.set(warehouseX,warehouseBaseY+0.18,warehouseZ); warehouseGroup.add(warehouseFloor);
+        const warehouseRoof = new THREE.Mesh(new THREE.BoxGeometry(18,0.45,14),warehouseMetal);
+        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
+        for (const wall of [
+            {x:warehouseX-9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
+            {x:warehouseX+9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
+            {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ-7,w:18,h:5.2,d:0.45},
+            {x:warehouseX-5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45},
+            {x:warehouseX+5.2,y:warehouseBaseY+2.6,z:warehouseZ+7,w:7.6,h:5.2,d:0.45}
+        ]) {
+            const mesh=new THREE.Mesh(new THREE.BoxGeometry(wall.w,wall.h,wall.d),warehouseMetal);
+            mesh.position.set(wall.x,wall.y,wall.z); warehouseGroup.add(mesh);
+        }
+        const warehouseSign=new THREE.Mesh(new THREE.BoxGeometry(5,0.9,0.18),new THREE.MeshStandardMaterial({color:0xb18a43,emissive:0x493414}));
+        warehouseSign.position.set(warehouseX,warehouseBaseY+4.35,warehouseZ+7.25); warehouseGroup.add(warehouseSign);
+        scene.add(warehouseGroup);
+        [{x:34,z:27},{x:42,z:27},{x:38,z:34}].forEach((pos,index)=>{
+            const part=new THREE.Group();
+            const caseMesh=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.65,0.7),new THREE.MeshStandardMaterial({color:0xdaa84b,metalness:0.45,roughness:0.5,emissive:0x50300a}));
+            caseMesh.position.y=0.55; part.add(caseMesh);
+            const glow=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.045,6,20),new THREE.MeshBasicMaterial({color:0xffdf76}));
+            glow.rotation.x=Math.PI/2; glow.position.y=0.12; part.add(glow);
+            part.position.set(pos.x,getGroundHeightAt(pos.x,pos.z),pos.z);
+            part.userData.chapterPartIndex=index; scene.add(part); chapterOneParts.push(part);
+        });
+        chapterOneRepairConsole=new THREE.Group();
+        const consoleBase=new THREE.Mesh(new THREE.BoxGeometry(1.4,1.5,0.9),new THREE.MeshStandardMaterial({color:0x46545d,metalness:0.6,roughness:0.65}));
+        consoleBase.position.y=0.75; chapterOneRepairConsole.add(consoleBase);
+        const consoleScreen=new THREE.Mesh(new THREE.BoxGeometry(0.95,0.55,0.08),new THREE.MeshStandardMaterial({color:0x174f5b,emissive:0x087c9a,emissiveIntensity:0.8}));
+        consoleScreen.position.set(0,1.25,0.48); chapterOneRepairConsole.add(consoleScreen);
+        chapterOneRepairConsole.position.set(3.4,getGroundHeightAt(3.4,-8),-8); scene.add(chapterOneRepairConsole);
 
         for (let i = 0; i < 3; i++) {
             let pos = findOpenPosition(2);
@@ -2043,33 +2102,60 @@
         });
         adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
 
+        function getAdventureInteractionTarget() {
+            if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide') {
+                const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
+                return distance<4.8 ? {type:'guide',distance} : null;
+            }
+            if (chapterOneStage === 'collecting') {
+                let nearest=null, nearestDistance=3.8;
+                chapterOneParts.forEach((part,index)=>{
+                    if(!part.visible)return;
+                    const distance=Math.hypot(playerPos.x-part.position.x,playerPos.z-part.position.z);
+                    if(distance<nearestDistance){nearest={type:'part',part,index,distance};nearestDistance=distance;}
+                });
+                return nearest;
+            }
+            if (chapterOneStage === 'repair-ready') {
+                const distance=Math.hypot(playerPos.x-chapterOneRepairConsole.position.x,playerPos.z-chapterOneRepairConsole.position.z);
+                return distance<4.2 ? {type:'console',distance} : null;
+            }
+            return null;
+        }
         function updateAdventureObjective() {
             if (!adventureMode) { adventureHud.style.display='none'; return; }
             adventureHud.style.display='block';
-            if (adventureQuestState === 'not-started') adventureObjective.textContent = '案内人を探して依頼を受けよう';
-            else if (adventureQuestState === 'active') adventureObjective.textContent = '観測装置をスナイパーで起動：' + adventureBeaconCount + ' / 3';
-            else adventureObjective.textContent = '案内人のところへ戻ろう（依頼達成！）';
+            if (chapterOneStage === 'not-started') adventureObjective.textContent = 'アリアと話して、最初の依頼を受けよう';
+            else if (chapterOneStage === 'collecting') adventureObjective.textContent = '古い倉庫を調査：通信部品 ' + chapterOnePartsCollected + ' / 3';
+            else if (chapterOneStage === 'repair-ready') adventureObjective.textContent = 'ホープの拠点へ戻り、通信設備を修理しよう';
+            else if (chapterOneStage === 'return-to-guide') adventureObjective.textContent = 'アリアに修理完了を報告しよう';
+            else adventureObjective.textContent = '第1章クリア：次の目的地は廃墟都市だ';
         }
         function interactAdventure() {
             if (!adventureMode || !gameStarted || isPaused) return;
-            const distance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
-            if (distance > 4.8) return;
-            if (adventureQuestState === 'not-started') {
-                adventureQuestState = 'active';
-                adventureBeaconMeshes.forEach(beacon => { beacon.visible=true; if(beacon.userData.ring) beacon.userData.ring.visible=true; });
-                showRoleSkillNotice('依頼開始：青い観測装置をスナイパーで3つ起動しよう');
-            } else if (adventureQuestState === 'active' && adventureBeaconCount >= 3) {
-                adventureQuestState = 'complete';
-                credits += 1000;
-                ownedWeapons.add('rifle');
-                showRoleSkillNotice('依頼達成！ライフルと報酬1000を獲得');
-            } else if (adventureQuestState === 'complete') {
-                showRoleSkillNotice('冒険の記録：最初の依頼を達成した！');
-            } else {
-                showRoleSkillNotice('観測装置の起動状況：' + adventureBeaconCount + ' / 3');
+            const target=getAdventureInteractionTarget();
+            if (!target) return;
+            if(target.type==='guide' && chapterOneStage==='not-started'){
+                chapterOneStage='collecting'; adventureQuestState='active';
+                showRoleSkillNotice('アリア「森の近くに古い倉庫があるわ。通信設備の部品を3つ探してきて」');
+            } else if(target.type==='part' && chapterOneStage==='collecting'){
+                target.part.visible=false;
+                chapterOnePartsCollected=Math.min(3,chapterOnePartsCollected+1);
+                if(chapterOnePartsCollected>=3){chapterOneStage='repair-ready';showRoleSkillNotice('部品をすべて回収した！ホープの通信設備へ戻ろう');}
+                else showRoleSkillNotice('通信部品を回収：'+chapterOnePartsCollected+' / 3');
+            } else if(target.type==='console' && chapterOneStage==='repair-ready'){
+                chapterOneStage='return-to-guide'; showRoleSkillNotice('通信設備を修理した。アリアに報告しよう');
+            } else if(target.type==='guide' && chapterOneStage==='return-to-guide'){
+                chapterOneStage='complete'; adventureQuestState='complete'; credits+=500;
+                showRoleSkillNotice('アリア「通信が戻ったわ……！でも、この信号は一体？」');
+                document.getElementById('chapter-one-signal').style.display='flex';
             }
             updateAdventureObjective();
         }
+        document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
+            document.getElementById('chapter-one-signal').style.display='none';
+            chapterOneStage='complete'; updateAdventureObjective();
+        });
         adventureInteractButton.addEventListener('click', interactAdventure);
         updateAdventureObjective();
 
@@ -4720,6 +4806,10 @@
             onlineBattleActive = selectedGameMode === 'online';
             adventureQuestState = 'not-started';
             adventureBeaconCount = 0;
+            chapterOneStage='not-started';
+            chapterOnePartsCollected=0;
+            chapterOneParts.forEach(part=>{part.visible=true;});
+            chapterOneRepairConsole.visible=true;
             adventureGuideGroup.visible = adventureMode;
             adventureBeaconMeshes.forEach(beacon => { beacon.visible=false; if(beacon.userData.ring) beacon.userData.ring.visible=false; });
             updateAdventureObjective();
@@ -4987,8 +5077,11 @@
                 adventureGuideGroup.visible = true;
                 adventureGuideGroup.rotation.y += delta * 0.35;
                 guideMarker.rotation.z += delta * 1.2;
-                adventureInteractButton.style.display = guideDistance < 4.8 ? 'block' : 'none';
-                adventureInteractButton.textContent = adventureQuestState === 'not-started' ? 'F：案内人と話す' : adventureQuestState === 'active' && adventureBeaconCount >= 3 ? 'F：依頼を報告する' : adventureQuestState === 'complete' ? 'F：会話する' : 'F：進行状況を確認';
+                const interactionTarget=getAdventureInteractionTarget();
+                adventureInteractButton.style.display=interactionTarget?'block':'none';
+                if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する';
+                else if(interactionTarget?.type==='part') adventureInteractButton.textContent='F：通信部品を回収';
+                else if(interactionTarget?.type==='console') adventureInteractButton.textContent='F：通信設備を修理';
                 adventureBeaconMeshes.forEach((beacon,index) => {
                     if (!beacon.visible) return;
                     beacon.rotation.y += delta * (1.2 + index * 0.15);
