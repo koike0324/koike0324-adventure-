@@ -1499,6 +1499,82 @@
         addWorldPatch(220,40,360,18,worldPathMat);
         addWorldPatch(-260,-120,18,370,worldPathMat);
 
+        // --- 荒廃した街：目的地ピンの周辺に探索できる廃墟エリアを生成 ---
+        const ruinedAsphaltMat=new THREE.MeshStandardMaterial({color:0x41484a,roughness:1});
+        const ruinedConcreteMat=new THREE.MeshStandardMaterial({color:0x777a76,roughness:1});
+        const ruinedDarkMat=new THREE.MeshStandardMaterial({color:0x343b3d,roughness:1});
+        const rustMat=new THREE.MeshStandardMaterial({color:0x76513d,roughness:0.96});
+        const fadedPaintMat=new THREE.MeshStandardMaterial({color:0x9b8d72,roughness:1});
+        const cityGlassMat=new THREE.MeshStandardMaterial({color:0x263c42,metalness:0.2,roughness:0.8});
+        // 街へ続くアスファルト道路。中央に割れ目・車線跡を配置。
+        const ruinedRoad=new THREE.Mesh(new THREE.PlaneGeometry(17,78),ruinedAsphaltMat);
+        ruinedRoad.rotation.x=-Math.PI/2;
+        ruinedRoad.position.set(64,0.045,-83);
+        ruinedRoad.receiveShadow=true; ruinedRoad.userData.blocksShots=false; scene.add(ruinedRoad);
+        for(const z of [-52,-62,-72,-82,-92,-102,-112]){
+            const dash=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.018,3.2),fadedPaintMat);
+            dash.position.set(64,0.065,z); scene.add(dash);
+        }
+        // 道路のひび割れ（装飾のみ。移動を妨げない）。
+        for(const crack of [[58,-60,5,0.08,0.18],[69,-76,4,0.08,-0.22],[61,-95,6,0.08,0.3],[70,-108,3,0.08,-0.35]]){
+            const line=new THREE.Mesh(new THREE.BoxGeometry(crack[2],0.025,crack[1]),ruinedDarkMat);
+            line.position.set(crack[0],0.07,crack[1]+crack[2]*0.1);
+            line.rotation.y=crack[4]; scene.add(line);
+        }
+        // 壁の一部が崩れた建物。開口部を残して中へ入れる構造にする。
+        function addRuinedBuilding(x,z,w,d,h,variant=0){
+            const wallHeight=h*0.72;
+            const frontZ=z+d/2, backZ=z-d/2;
+            addBox(x-w/2, z, 0.55, d, wallHeight, variant===1?brickMat:ruinedConcreteMat);
+            addBox(x+w/2, z, 0.55, d, h*0.48, ruinedDarkMat);
+            addBox(x, backZ, w, 0.55, h*0.62, variant===2?brickMat:ruinedConcreteMat);
+            // 正面は左右の壁だけにして入口を開ける
+            addBox(x-w*0.34, frontZ, w*0.30, 0.55, h*0.58, ruinedConcreteMat);
+            addBox(x+w*0.39, frontZ, w*0.22, 0.55, h*0.40, ruinedDarkMat);
+            // 崩れた屋上の一部
+            addVisualBox(x-w*0.22,h*0.62,z-d*0.12,w*0.52,0.32,d*0.46,ruinedDarkMat);
+            // むき出しの梁
+            addVisualBox(x+w*0.12,h*0.78,z,0.22,0.18,d*0.9,rustMat);
+            // 壊れた窓枠
+            for(const side of [-1,1]){
+                addVisualBox(x+side*w*0.5,h*0.45,z-d*0.18,0.12,1.4,2.4,cityGlassMat);
+            }
+        }
+        addRuinedBuilding(45,-82,14,13,8,1);
+        addRuinedBuilding(91,-93,17,15,10,2);
+        addRuinedBuilding(111,-58,13,12,7,0);
+        addRuinedBuilding(37,-111,12,14,7,1);
+        // 倒れた壁、コンクリート片、鉄骨を道路脇へ配置。
+        const rubbleSpecs=[
+            [53,-55,3.8,1.0,1.6],[76,-65,2.6,0.8,1.2],[82,-108,4.2,1.2,1.5],
+            [29,-87,3.2,0.9,1.8],[102,-78,2.8,1.1,1.4],[54,-119,3.5,0.8,1.2]
+        ];
+        for(let i=0;i<rubbleSpecs.length;i++){
+            const [x,z,w,h,d]=rubbleSpecs[i];
+            const chunk=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),i%2?ruinedConcreteMat:ruinedDarkMat);
+            chunk.position.set(x,h*0.42,z); chunk.scale.set(w*0.5,h,d*0.5);
+            chunk.rotation.set(0,i*0.73,0.18*i); chunk.castShadow=true; chunk.receiveShadow=true;
+            chunk.userData.blocksShots=true; scene.add(chunk);
+            colliders.push({minX:x-w*0.45,maxX:x+w*0.45,minZ:z-d*0.45,maxZ:z+d*0.45,width:w*0.9,depth:d*0.9,height:h*1.7});
+        }
+        // 倒れた街灯と壊れた車を追加し、街らしい目印を作る。
+        const fallenLamp=new THREE.Group();
+        const lampPole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,7,8),rustMat);
+        lampPole.position.y=0.12; lampPole.rotation.z=Math.PI/2.5; fallenLamp.add(lampPole);
+        fallenLamp.position.set(79,0.35,-53); scene.add(fallenLamp);
+        const wreck=new THREE.Group();
+        const wreckBody=new THREE.Mesh(new THREE.BoxGeometry(4.8,1.15,2.35),ruinedDarkMat);
+        wreckBody.position.y=0.85; wreckBody.rotation.z=0.12; wreck.add(wreckBody);
+        const wreckCabin=new THREE.Mesh(new THREE.BoxGeometry(2.35,1.0,2.05),rustMat);
+        wreckCabin.position.set(-0.25,1.75,0); wreckCabin.rotation.z=-0.12; wreck.add(wreckCabin);
+        for(const wx of [-1.55,1.55]) for(const wz of [-1.18,1.18]){
+            const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.22,10),ruinedDarkMat);
+            wheel.rotation.z=Math.PI/2; wheel.position.set(wx,0.48,wz); wreck.add(wheel);
+        }
+        wreck.position.set(73,0,-88); wreck.rotation.y=-0.3; scene.add(wreck);
+        wreck.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+        colliders.push({minX:70,maxX:76,minZ:-91,maxZ:-85,width:6,depth:6,height:2.5});
+
         // 森林はInstancedMeshで描画し、スマホでも負荷を抑える。
         const treeTrunkGeometry = new THREE.CylinderGeometry(0.22,0.34,3.2,7);
         const treeLeafGeometry = new THREE.ConeGeometry(2.1,5.2,7);
