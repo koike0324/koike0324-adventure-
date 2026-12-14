@@ -1737,6 +1737,7 @@
         chapterForestLeaves.count=chapterForestCount;
         chapterForestTrunks.instanceMatrix.needsUpdate=true;
         chapterForestLeaves.instanceMatrix.needsUpdate=true;
+        chapterForestTrunks.userData.blocksShots=true;
         chapterForestTrunks.castShadow=true;
         chapterForestLeaves.castShadow=true;
         scene.add(chapterForestTrunks,chapterForestLeaves);
@@ -2158,7 +2159,7 @@
         const warehouseFloor = new THREE.Mesh(new THREE.BoxGeometry(18,0.35,14),warehouseDark);
         warehouseFloor.position.set(warehouseX,warehouseBaseY-0.175,warehouseZ); warehouseFloor.receiveShadow=true; warehouseGroup.add(warehouseFloor);
         const warehouseRoof = new THREE.Mesh(new THREE.BoxGeometry(18,0.45,14),warehouseMetal);
-        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseGroup.add(warehouseRoof);
+        warehouseRoof.position.set(warehouseX,warehouseBaseY+5.2,warehouseZ); warehouseRoof.userData.blocksShots=true; warehouseGroup.add(warehouseRoof);
         for (const wall of [
             {x:warehouseX-9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
             {x:warehouseX+9,y:warehouseBaseY+2.6,z:warehouseZ,w:0.45,h:5.2,d:14},
@@ -2167,7 +2168,7 @@
             {x:warehouseX,y:warehouseBaseY+2.6,z:warehouseZ+7,w:18,h:5.2,d:0.45}
         ]) {
             const mesh=new THREE.Mesh(new THREE.BoxGeometry(wall.w,wall.h,wall.d),warehouseMetal);
-            mesh.position.set(wall.x,wall.y,wall.z); warehouseGroup.add(mesh);
+            mesh.position.set(wall.x,wall.y,wall.z); mesh.userData.blocksShots=true; warehouseGroup.add(mesh);
         }
         const warehouseSign=new THREE.Mesh(new THREE.BoxGeometry(5,0.9,0.18),new THREE.MeshStandardMaterial({color:0xb18a43,emissive:0x493414}));
         warehouseSign.position.set(warehouseX,warehouseBaseY+4.35,warehouseZ+7.25); warehouseGroup.add(warehouseSign);
