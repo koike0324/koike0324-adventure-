@@ -5420,6 +5420,19 @@
                     showRoleSkillNotice('アリア「よし、道は安全になったわ。街へ向かいましょう！」');
                 }
             }
+            if (adventureMode && chapterTwoStage === 'travel-to-city') {
+                const cityDistance=Math.hypot(playerPos.x-cityDestination.x,playerPos.z-cityDestination.z);
+                const roadEnemiesLeft=dummies.some(d=>d.isRoadGuard&&d.isAlive);
+                if(cityDistance<8 && !roadEnemiesLeft) {
+                    chapterTwoStage='available';
+                    cityPinGroup.visible=false;
+                    adventureGuidePosition.x=cityDestination.x+3;
+                    adventureGuidePosition.z=cityDestination.z+2;
+                    adventureGuideGroup.position.set(adventureGuidePosition.x,getGroundHeightAt(adventureGuidePosition.x,adventureGuidePosition.z),adventureGuidePosition.z);
+                    showRoleSkillNotice('アリア「街に着いたわ。次の調査について話しましょう」');
+                    updateAdventureObjective();
+                }
+            }
             if (adventureMode) {
                 const guideDistance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 adventureGuideGroup.visible = true;
