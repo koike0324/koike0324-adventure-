@@ -1837,19 +1837,6 @@
             return dummy;
         });
 
-        // 道の敵は最初から遠くに見える位置へ配置し、イベント開始時に突然出現させない。
-        [[-4,-39],[5,-45]].forEach((pos,index)=>{
-            const guard=createDummy(pos[0],pos[1]);
-            guard.aiSlot=100+index;
-            configureCpuLoadout(guard);
-            guard.maxHealth=34; guard.health=34;
-            guard.area='plains'; guard.spawnCenter={x:pos[0],z:pos[1]};
-            guard.isAlive=true; guard.respawnTimer=0; guard.attackTimer=4.5+index;
-            guard.cpuWeapon='pistol'; guard.isRoadGuard=true;
-            guard.group.traverse(obj=>{if(obj.isMesh && obj.material && obj.material.color) obj.material.color.setHex(0x76534a);});
-            dummies.push(guard);
-        });
-
         // 各エリアに1台ずつ設置する回復ステーション
         function findHealingStationPosition(area) {
             const b = AREA_BOUNDS[area];
@@ -2201,8 +2188,23 @@
             chapterOneRoadEncounterStarted=true;
             chapterTwoStage='travel-to-city';
             showRoleSkillNotice('アリア「街へ向かう途中に敵がいるわ。ナイフで切り抜けて！」');
-            // 敵はイベント開始時に出現させず、最初から道の先に配置しておく。
-            // 戦闘開始フラグが立つまでは updateDummies 側で攻撃・移動を停止する。
+            // このミッションが始まった時だけ、道の先に敵を配置する。
+            // 敵は銃を持たず、近づいてナイフではなく素手の近接攻撃を行う。
+            [[-4,-39],[5,-45]].forEach((pos,index)=>{
+                const guard=createDummy(pos[0],pos[1]);
+                guard.aiSlot=100+index;
+                configureCpuLoadout(guard);
+                guard.maxHealth=30; guard.health=30;
+                guard.area='plains'; guard.spawnCenter={x:pos[0],z:pos[1]};
+                guard.isAlive=true; guard.respawnTimer=0; guard.attackTimer=2.5+index;
+                guard.isRoadGuard=true;
+                guard.group.traverse(obj=>{
+                    if(obj.isMesh && obj.material && obj.material.color) obj.material.color.setHex(0x76534a);
+                });
+                guard.gunBody.visible=false; guard.gunBarrel.visible=false; guard.gunGrip.visible=false;
+                guard.gunStock.visible=false; guard.gunScope.visible=false; guard.gunPump.visible=false;
+                dummies.push(guard);
+            });
             updateAdventureObjective();
         }
         document.getElementById('chapter-one-signal-close').addEventListener('click',()=>{
@@ -3748,7 +3750,20 @@
                 const cpuStats = adventureMode
                     ? {...baseCpuStats, damage: 3, interval: Math.max(3.2, baseCpuStats.interval * 1.8), hitRadius: baseCpuStats.hitRadius * 0.58, range: Math.min(24, baseCpuStats.range)}
                     : baseCpuStats;
-                const aimingAtPlayer = targetVisible && distanceToPlayer <= cpuStats.range;
+                const aimingAtPlayer = !dummy.isRoadGuard && targetVisible && distanceToPlayer <= cpuStats.range;
+
+                // 道の敵は銃撃せず、プレイヤーのすぐ近くまで来た時だけ弱い近接攻撃。
+                if (dummy.isRoadGuard && targetIsPlayer && distanceToPlayer <= 2.15) {
+                    dummy.attackTimer -= delta;
+                    if (dummy.attackTimer <= 0 && !playerDeathPending) {
+                        playerHP = Math.max(0, playerHP - 4);
+                        showDamageDirection(dummy.group.position);
+                        updatePlayerHealthUI();
+                        if (playerHP <= 0 && !playerDeathPending) handlePlayerRoundDeath();
+                        dummy.attackTimer = 2.8;
+                        dummy.shootPoseTimer = 0.22;
+                    }
+                }
 
                 // 3対3ではCPU同士も敵チームを狙い、倒されたCPUは次ラウンドまで復帰しない
                 if (chasing) {
