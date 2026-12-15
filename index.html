@@ -3134,43 +3134,63 @@
             const chapterMapScale=150/Math.max(chapterMapBounds.maxX-chapterMapBounds.minX,chapterMapBounds.maxZ-chapterMapBounds.minZ);
             const drawX=x=>adventureMap?(x-chapterMapBounds.minX)*chapterMapScale:mapX(x);
             const drawY=z=>adventureMap?(chapterMapBounds.maxZ-z)*chapterMapScale:mapY(z);
-            minimapCtx.fillStyle = adventureMap ? '#55734a' : '#2a2a2a';
-            minimapCtx.fillRect(0, 0, minimapCanvas.width, minimapCanvas.height);
+            // 見やすさ優先のミニマップ：地形・道・主要地点を色分け
+            minimapCtx.clearRect(0,0,150,150);
+            minimapCtx.fillStyle = adventureMap ? '#b6aa83' : '#202a30';
+            minimapCtx.fillRect(0,0,150,150);
             if(adventureMap){
-                minimapCtx.fillStyle='#315c39';
-                minimapCtx.fillRect(drawX(55),drawY(72),drawX(120)-drawX(55),drawY(0)-drawY(72));
-                minimapCtx.strokeStyle='#b39a70'; minimapCtx.lineWidth=3;
-                minimapCtx.beginPath(); minimapCtx.moveTo(drawX(0),drawY(-8)); minimapCtx.lineTo(drawX(38),drawY(30)); minimapCtx.lineTo(drawX(76),drawY(68)); minimapCtx.stroke();
-                minimapCtx.fillStyle='#9b8a69'; minimapCtx.fillRect(drawX(29),drawY(37),18*chapterMapScale,14*chapterMapScale);
-                minimapCtx.fillStyle='#8c744f'; minimapCtx.fillRect(drawX(-13),drawY(-25),26*chapterMapScale,20*chapterMapScale);
+                // 森林エリア
+                minimapCtx.fillStyle='#52734b';
+                minimapCtx.fillRect(drawX(205),drawY(455),drawX(480)-drawX(205),drawY(160)-drawY(455));
+                minimapCtx.fillRect(drawX(-485),drawY(205),drawX(-205)-drawX(-485),drawY(-180)-drawY(205));
+                // 中央の丘陵・荒野
+                minimapCtx.fillStyle='#c4ad7d';
+                minimapCtx.fillRect(drawX(-80),drawY(175),drawX(80)-drawX(-80),drawY(-175)-drawY(175));
+                // 街と工業地帯
+                minimapCtx.fillStyle='#737a7b';
+                minimapCtx.fillRect(drawX(25),drawY(-35),drawX(150)-drawX(25),drawY(-150)-drawY(-35));
+                minimapCtx.fillStyle='#66584d';
+                minimapCtx.fillRect(drawX(-355),drawY(-255),drawX(-230)-drawX(-355),drawY(-355)-drawY(-255));
+                // 道路
+                const miniPath=(points,color,width)=>{
+                    minimapCtx.beginPath();
+                    points.forEach((p,i)=>i?minimapCtx.lineTo(drawX(p[0]),drawY(p[1])):minimapCtx.moveTo(drawX(p[0]),drawY(p[1])));
+                    minimapCtx.strokeStyle=color;minimapCtx.lineWidth=width;
+                    minimapCtx.lineCap='round';minimapCtx.lineJoin='round';minimapCtx.stroke();
+                };
+                miniPath([[0,220],[0,365]],'#343d40',4);
+                miniPath([[0,220],[95,245],[205,265],[285,270]],'#f0d9a6',2);
+                miniPath([[0,215],[-105,205],[-245,230],[-330,250]],'#f0d9a6',2);
+                miniPath([[70,-135],[145,-205],[225,-245],[330,-300]],'#f0d9a6',2);
+                miniPath([[-95,-155],[-205,-225],[-275,-285]],'#f0d9a6',2);
+                // 主要地点は色付きの丸で表示
+                const miniPlace=(x,z,color)=>{
+                    minimapCtx.beginPath();minimapCtx.arc(drawX(x),drawY(z),3,0,Math.PI*2);
+                    minimapCtx.fillStyle=color;minimapCtx.fill();
+                    minimapCtx.lineWidth=1;minimapCtx.strokeStyle='#fff';minimapCtx.stroke();
+                };
+                miniPlace(0,235,'#ffd45e');       // 検問所
+                miniPlace(225,-245,'#35d9ef');    // 通信塔
+                miniPlace(405,365,'#f1b65d');     // 見張り台
+                miniPlace(-405,65,'#e5e5dc');     // 採石場
+                miniPlace(340,280,'#f3d58d');     // 集落
+                miniPlace(64,-83,'#f5f5f5');      // 街
+                miniPlace(-300,-300,'#d58b61');   // 工業廃墟
+            } else {
+                // 通常モードでは建物などの位置を表示
+                minimapCtx.fillStyle='#6d695c';
+                for(const c of colliders){
+                    const px=drawX(c.minX),py=drawY(c.maxZ);
+                    minimapCtx.fillRect(px,py,(c.maxX-c.minX)*MINIMAP_SCALE,(c.maxZ-c.minZ)*MINIMAP_SCALE);
+                }
             }
-
-            minimapCtx.strokeStyle = '#444444';
-            minimapCtx.lineWidth = 0.5;
-            for(let i = 0; i <= 10; i++) {
-                minimapCtx.beginPath();
-                minimapCtx.moveTo(i * 15, 0);
-                minimapCtx.lineTo(i * 15, minimapCanvas.height);
-                minimapCtx.stroke();
-            }
-
-            minimapCtx.fillStyle = adventureMap ? '#6d695c' : '#8b7d72';
-            for(const c of colliders) {
-                if(adventureMap && (c.maxX<chapterMapBounds.minX || c.minX>chapterMapBounds.maxX || c.maxZ<chapterMapBounds.minZ || c.minZ>chapterMapBounds.maxZ)) continue;
-                const px = drawX(c.minX);
-                const py = drawY(c.maxZ);
-                const pw = (c.maxX - c.minX) * (adventureMap?chapterMapScale:MINIMAP_SCALE);
-                const ph = (c.maxZ - c.minZ) * (adventureMap?chapterMapScale:MINIMAP_SCALE);
-                minimapCtx.fillRect(px, py, pw, ph);
-            }
-            if(adventureMap){
-                minimapCtx.fillStyle='#ffd45e';
-                minimapCtx.beginPath(); minimapCtx.arc(drawX(adventureGuidePosition.x),drawY(adventureGuidePosition.z),3.5,0,Math.PI*2); minimapCtx.fill();
-                minimapCtx.strokeStyle='#e6d4a5'; minimapCtx.lineWidth=1.5; minimapCtx.strokeRect(drawX(warehouseX),drawY(warehouseZ+7),18*chapterMapScale,14*chapterMapScale);
-                minimapCtx.fillStyle='#54dfff'; minimapCtx.fillRect(drawX(3.4)-2,drawY(-8)-2,4,4);
-                minimapCtx.fillStyle='#ffdf76';
-                for(const part of chapterOneParts){if(part.visible){minimapCtx.beginPath();minimapCtx.arc(drawX(part.position.x),drawY(part.position.z),2.5,0,Math.PI*2);minimapCtx.fill();}}
-            }
+            // 北方向を常時表示
+            minimapCtx.fillStyle='#fff';minimapCtx.font='bold 10px sans-serif';
+            minimapCtx.textAlign='center';minimapCtx.strokeStyle='rgba(0,0,0,.8)';
+            minimapCtx.lineWidth=2;minimapCtx.strokeText('N',137,12);minimapCtx.fillText('N',137,12);
+            // 外枠
+            minimapCtx.strokeStyle='rgba(255,255,255,.85)';minimapCtx.lineWidth=2;
+            minimapCtx.strokeRect(1,1,148,148);
 
             // プレイヤーを進行方向が分かるブーメラン型で表示
             const playerPx = drawX(playerPos.x);
@@ -3180,16 +3200,15 @@
             // yawの前方ベクトルをミニマップの上下左右に正しく変換
             minimapCtx.rotate(yaw + Math.PI);
             minimapCtx.beginPath();
-            minimapCtx.moveTo(0, -6);
-            minimapCtx.lineTo(6, 4);
-            minimapCtx.quadraticCurveTo(2, 2, 0, 0.5);
-            minimapCtx.quadraticCurveTo(-2, 2, -6, 4);
+            minimapCtx.beginPath();
+            minimapCtx.arc(0,0,6,0,Math.PI*2);
+            minimapCtx.fillStyle='#00eaff';minimapCtx.fill();
+            minimapCtx.lineWidth=2.5;minimapCtx.strokeStyle='#10242b';minimapCtx.stroke();
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(0,-13);minimapCtx.lineTo(5,3);minimapCtx.lineTo(0,1);minimapCtx.lineTo(-5,3);
             minimapCtx.closePath();
-            minimapCtx.fillStyle = '#00ff00';
-            minimapCtx.fill();
-            minimapCtx.lineWidth = 1.5;
-            minimapCtx.strokeStyle = '#ffffff';
-            minimapCtx.stroke();
+            minimapCtx.fillStyle='#fff';minimapCtx.fill();
+            minimapCtx.lineWidth=1.5;minimapCtx.strokeStyle='#10242b';minimapCtx.stroke();
             minimapCtx.restore();
 
             // 味方CPUは緑の点で表示。敵CPUの位置は表示しない。
