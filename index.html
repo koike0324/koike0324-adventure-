@@ -2928,6 +2928,108 @@
             damageDirectionTimer = setTimeout(() => { marker.style.opacity = '0'; }, 1200);
         }
 
+        // --- 景観の仕上げ：集落・送電線・工業設備・地表の植生 ---
+        const detailWoodMat=new THREE.MeshStandardMaterial({color:0x4c3828,roughness:0.98});
+        const detailRustMat=new THREE.MeshStandardMaterial({color:0x81543b,roughness:0.92,metalness:0.12});
+        const detailStoneMat=new THREE.MeshStandardMaterial({color:0x77766c,roughness:1});
+        const detailLeafMat=new THREE.MeshStandardMaterial({color:0x40583b,roughness:1});
+        const detailGrassMat=new THREE.MeshStandardMaterial({color:0x9a9564,roughness:1});
+        function addGroundDetail(mesh,x,z,yOffset=0){
+            mesh.position.set(x,getGroundHeightAt(x,z)+yOffset,z);
+            mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+        }
+        function addDetailBox(x,z,w,h,d,mat,collidable=false){
+            const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);addGroundDetail(mesh,x,z,h/2);
+            if(collidable)colliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,width:w,depth:d,height:h});
+            return mesh;
+        }
+        // 集落に生活の痕跡：玄関段差、薪、樽、井戸、壊れかけた柵。
+        for(const [x,z] of [[300,277],[342,307],[380,267]]){
+            addDetailBox(x,z+7,3.8,0.32,1.8,detailStoneMat);
+            addDetailBox(x-4,z+2,1.2,1.5,1.2,detailWoodMat);
+            addDetailBox(x+4,z+1,1.0,1.25,1.0,detailRustMat);
+            for(let n=0;n<3;n++)addDetailBox(x-5+n*0.55,z+4,1.25,0.18,0.28,detailWoodMat);
+        }
+        const villageWell=new THREE.Group();
+        const wellBase=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.65,1.15,10),detailStoneMat);wellBase.position.y=0.58;villageWell.add(wellBase);
+        const wellHole=new THREE.Mesh(new THREE.CylinderGeometry(0.88,0.88,0.12,12),new THREE.MeshStandardMaterial({color:0x172b2a,roughness:0.3}));wellHole.position.y=1.18;villageWell.add(wellHole);
+        for(const side of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(0.22,2.5,0.22),detailWoodMat);post.position.set(side*1.15,2.25,0);villageWell.add(post);}
+        const wellBeam=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.2,0.22),detailWoodMat);wellBeam.position.y=3.42;villageWell.add(wellBeam);
+        const wellRoof=new THREE.Mesh(new THREE.ConeGeometry(2.0,1.15,4),roofTileMat);wellRoof.position.y=4.05;wellRoof.rotation.y=Math.PI/4;villageWell.add(wellRoof);
+        addGroundDetail(villageWell,324,286);villageWell.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+        for(let i=0;i<13;i++){
+            const x=286+i*8.2,z=248;
+            const post=new THREE.Mesh(new THREE.BoxGeometry(0.22,1.2,0.22),detailWoodMat);post.position.set(x,getGroundHeightAt(x,z)+0.6,z);scene.add(post);
+            if(i<12){const rail=new THREE.Mesh(new THREE.BoxGeometry(8.1,0.16,0.18),detailWoodMat);rail.position.set(x+4.1,getGroundHeightAt(x,z)+0.82,z);scene.add(rail);}
+        }
+        // 集落の共同設備：脚・タンク・梯子が見える給水塔。
+        const waterTower=new THREE.Group();
+        for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+            const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.2,9,7),detailRustMat);leg.position.set(Math.cos(a)*2.8,4.5,Math.sin(a)*2.8);waterTower.add(leg);
+            const foot=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.35,0.9),detailStoneMat);foot.position.set(Math.cos(a)*2.8,0.18,Math.sin(a)*2.8);waterTower.add(foot);
+        }
+        const tank=new THREE.Mesh(new THREE.CylinderGeometry(2.7,2.7,3.4,12),detailRustMat);tank.position.y=10.4;waterTower.add(tank);
+        const tankTop=new THREE.Mesh(new THREE.ConeGeometry(2.8,1.2,12),ruinedDarkMat);tankTop.position.y=12.7;waterTower.add(tankTop);
+        for(let step=0;step<12;step++){const rung=new THREE.Mesh(new THREE.BoxGeometry(0.9,0.12,0.12),detailWoodMat);rung.position.set(-2.8,1.1+step*0.72,0.18);waterTower.add(rung);}
+        addGroundDetail(waterTower,404,300);waterTower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+        colliders.push({minX:400.8,maxX:407.2,minZ:296.8,maxZ:303.2,width:6.4,depth:6.4,height:13});
+        // 平原を横切る送電線。錆びた鉄塔と垂れた電線で文明の残骸を表現。
+        const poleMat=new THREE.MeshStandardMaterial({color:0x55483a,roughness:1});
+        const polePoints=[[-120,120],[-185,145],[-250,170],[-315,195]];
+        for(const [x,z] of polePoints){
+            const pole=new THREE.Group();
+            const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.3,13,7),poleMat);mast.position.y=6.5;pole.add(mast);
+            const cross=new THREE.Mesh(new THREE.BoxGeometry(7.5,0.28,0.3),poleMat);cross.position.y=11.2;pole.add(cross);
+            for(const dx of [-2.8,0,2.8]){const ins=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.8,6),detailStoneMat);ins.position.set(dx,11.65,0);pole.add(ins);}
+            addGroundDetail(pole,x,z);pole.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+            colliders.push({minX:x-0.45,maxX:x+0.45,minZ:z-0.45,maxZ:z+0.45,width:0.9,depth:0.9,height:13});
+        }
+        const wireMat=new THREE.LineBasicMaterial({color:0x292b29,transparent:true,opacity:0.72});
+        for(const offset of [-2.8,0,2.8]){
+            const points=polePoints.map(([x,z],i)=>new THREE.Vector3(x,11.5+offset*0.05-(i===1||i===2?1.1:0),z+offset));
+            scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),wireMat));
+        }
+        // 草むらと低木をまとめて描画。平原にも細かな自然物を散らす。
+        const bushGeometry=new THREE.IcosahedronGeometry(1,1);
+        const bushMesh=new THREE.InstancedMesh(bushGeometry,detailLeafMat,86);
+        const grassGeometry=new THREE.ConeGeometry(0.16,0.9,4);
+        const grassMesh=new THREE.InstancedMesh(grassGeometry,detailGrassMat,220);
+        const foliageDummy=new THREE.Object3D();let bushCount=0,grassCount=0;
+        for(let i=0;i<86;i++){
+            const x=-450+((i*137)%900),z=-450+((i*193)%900);
+            if((x>15&&x<180&&z>-170&&z<0)||(x>280&&x<420&&z>240&&z<330))continue;
+            const sc=0.65+(i%5)*0.22;foliageDummy.position.set(x,getGroundHeightAt(x,z)+sc*0.42,z);
+            foliageDummy.rotation.set(i*0.13,i*0.37,i*0.09);foliageDummy.scale.set(sc*1.5,sc,sc*1.2);foliageDummy.updateMatrix();bushMesh.setMatrixAt(bushCount++,foliageDummy.matrix);
+        }
+        for(let i=0;i<220;i++){
+            const x=-470+((i*83)%940),z=-470+((i*149)%940);
+            if((x>20&&x<180&&z>-170&&z<0)||(x>280&&x<420&&z>240&&z<330))continue;
+            const sc=0.55+(i%4)*0.2;foliageDummy.position.set(x,getGroundHeightAt(x,z)+sc*0.42,z);
+            foliageDummy.rotation.set(0,(i*0.91)%Math.PI,0);foliageDummy.scale.set(sc*0.45,sc,sc*0.45);foliageDummy.updateMatrix();grassMesh.setMatrixAt(grassCount++,foliageDummy.matrix);
+        }
+        bushMesh.count=bushCount;grassMesh.count=grassCount;bushMesh.instanceMatrix.needsUpdate=true;grassMesh.instanceMatrix.needsUpdate=true;
+        bushMesh.castShadow=true;scene.add(bushMesh,grassMesh);
+        // 工業地帯の貯蔵タンクと配管。円筒形の設備で工場跡の輪郭を作る。
+        for(const [x,z,radius,height] of [[-325,-300,5.5,13],[-282,-325,4.2,10],[-350,-350,3.8,8]]){
+            const silo=new THREE.Group();
+            const body=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,12),detailRustMat);body.position.y=height/2;silo.add(body);
+            const cap=new THREE.Mesh(new THREE.CylinderGeometry(radius*1.04,radius*1.04,0.45,12),detailStoneMat);cap.position.y=height+0.18;silo.add(cap);
+            const band=new THREE.Mesh(new THREE.TorusGeometry(radius+0.12,0.16,5,16),detailWoodMat);band.position.y=height*0.66;band.rotation.x=Math.PI/2;silo.add(band);
+            addGroundDetail(silo,x,z);silo.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+            colliders.push({minX:x-radius,maxX:x+radius,minZ:z-radius,maxZ:z+radius,width:radius*2,depth:radius*2,height:height});
+        }
+        const factoryPipe=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,48,10),detailRustMat);
+        factoryPipe.rotation.z=Math.PI/2;factoryPipe.position.set(-315,7,-310);factoryPipe.castShadow=true;scene.add(factoryPipe);
+        for(const x of [-333,-317,-301]){const support=new THREE.Mesh(new THREE.BoxGeometry(0.55,5,0.55),detailStoneMat);support.position.set(x,2.5,-310);scene.add(support);}
+        // 道路脇の壊れたガードレールと、乾いた小川の丸石。
+        for(const [x,z,rot] of [[-25,195,0.08],[12,210,-0.12],[42,228,0.18]]){
+            const rail=new THREE.Mesh(new THREE.BoxGeometry(8,0.28,0.22),detailRustMat);rail.position.set(x,getGroundHeightAt(x,z)+0.85,z);rail.rotation.y=rot;scene.add(rail);
+            const post=new THREE.Mesh(new THREE.BoxGeometry(0.25,0.9,0.25),detailStoneMat);post.position.set(x,getGroundHeightAt(x,z)+0.45,z);scene.add(post);
+        }
+        for(let i=0;i<18;i++){
+            const x=120+i*5.5,z=90+Math.sin(i*0.42)*13;
+            const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),detailStoneMat);stone.position.set(x,getGroundHeightAt(x,z)+0.25,z);stone.scale.set(1.2,0.38,0.75);stone.rotation.y=i*0.6;scene.add(stone);
+        }
         const minimapCanvas = document.getElementById('minimap');
         const minimapCtx = minimapCanvas.getContext('2d');
         minimapCanvas.width = 150;
