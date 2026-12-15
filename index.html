@@ -5711,7 +5711,7 @@
                 pinRing.rotation.z=performance.now()*0.0012;
                 pinHead.rotation.y=Math.PI/4+performance.now()*0.0007;
             }
-            updateDummies(delta);
+            if (!explorationMode) updateDummies(delta);
             // アリアは戦闘中にプレイヤーへ同行し、近くの敵を援護射撃する。
             if (adventureMode && !explorationMode && chapterOneRoadEncounterStarted) {
                 const roadEnemies = dummies.filter(d => d.isRoadGuard && d.isAlive);
