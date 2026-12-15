@@ -1447,6 +1447,8 @@
         // ポーズボタンはUIレイヤーの重なり順に影響されないようbody直下へ移動
         const pauseOpenButton = document.getElementById('pause-open-button');
         document.body.appendChild(pauseOpenButton);
+        const backpackOpenButton=document.getElementById('backpack-open-button');
+        document.body.appendChild(backpackOpenButton);
 
 
         // HP表示をcanvas生成後にbody末尾へ移し、PC・スマホ両方で最前面に固定
@@ -5519,6 +5521,7 @@
             document.getElementById('start-screen').style.display = 'flex';
             document.getElementById('role-skill-button').style.display = 'none';
             document.getElementById('pause-open-button').style.display = 'none';
+            document.getElementById('backpack-open-button').style.display = 'none';
             document.getElementById('you-died-overlay').style.display = 'none';
             buyPhaseActive = false; buyOverlay.style.display = 'none';
             if (buyCountdownInterval) clearInterval(buyCountdownInterval);
@@ -6001,6 +6004,8 @@
                 });
             }
             gameStarted = true;
+            document.getElementById('pause-open-button').style.display='block';
+            document.getElementById('backpack-open-button').style.display='block';
             document.getElementById('health-hud').hidden = false;
             document.getElementById('health-hud').style.setProperty('display', 'block', 'important');
             roleSkillCooldown = 0;
