@@ -1134,6 +1134,12 @@
             z-index: 60 !important;
         }
 
+            /* HP・弾数をスタミナのすぐ上にまとめてコンパクト表示 */
+        #health-hud { bottom:58px!important; width:190px!important; min-width:0!important; padding:5px 8px 6px!important; border-width:1px!important; border-radius:7px!important; }
+        #health-label-row { margin-bottom:3px!important; font-size:10px!important; }
+        #health-value { font-size:10px!important; }
+        #health-bar-bg { height:6px!important; }
+        #ammo-display { position:fixed!important; left:18px!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
     </style>
 </head>
 <body>
@@ -1457,7 +1463,7 @@
         document.body.appendChild(healthHud);
         healthHud.hidden = true;
         healthHud.style.setProperty('display', 'none', 'important');
-        healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:50%!important;right:auto!important;top:auto!important;bottom:18px!important;transform:translateX(-50%)!important;width: min(300px, 46vw)!important;min-width:190px!important;pointer-events:none!important;';
+        healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:18px!important;right:auto!important;top:auto!important;bottom:58px!important;transform:none!important;width:190px!important;min-width:0!important;padding:5px 8px 6px!important;border-width:1px!important;border-radius:7px!important;pointer-events:none!important;';
         
         const light = new THREE.HemisphereLight(0xe8e1d1, 0x69634e, 1.65);
         scene.add(light);
