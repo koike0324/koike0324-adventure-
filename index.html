@@ -2318,6 +2318,8 @@
         }
         // アドベンチャー関連UIの初期化より前に宣言し、初期化時のTDZエラーを防ぐ。
         let adventureMode = false;
+        // 一時的な自由探索モード：ストーリー進行・任務UI・案内NPCを停止する。
+        let explorationMode = false;
         function renderAdventureTutorial() {
             if (!adventureTutorial || adventureTutorialIndex < 0 || adventureTutorialIndex >= adventureTutorialPages.length) {
                 adventureTutorial.style.display = 'none';
@@ -2348,6 +2350,7 @@
         adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
 
         function getAdventureInteractionTarget() {
+            if (explorationMode) return null;
             if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide' || chapterTwoStage === 'available' || chapterTwoStage === 'return-to-guide') {
                 const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 return distance<10 ? {type:'guide',distance} : null;
@@ -2372,6 +2375,7 @@
             return null;
         }
         function updateAdventureObjective() {
+            if (explorationMode) { adventureHud.style.display='none'; return; }
             if (!adventureMode) { adventureHud.style.display='none'; return; }
             adventureHud.style.display='block';
             if (chapterOneStage === 'not-started') adventureObjective.textContent = 'アリアと話して、最初の依頼を受けよう';
@@ -2387,6 +2391,7 @@
             else adventureObjective.textContent = '第1章クリア：次の目的地は廃墟都市だ';
         }
         function interactAdventure() {
+            if (explorationMode) return;
             if (!adventureMode || !gameStarted || isPaused) return;
             const target=getAdventureInteractionTarget();
             if (!target) return;
@@ -5382,6 +5387,7 @@
             if (gameStarted) return;
             trainingMode = false;
             adventureMode = true;
+            explorationMode = true;
             selectedGameMode = 'adventure';
             autoAimEnabled = false;
             onlineBattleActive = selectedGameMode === 'online';
@@ -5393,7 +5399,12 @@
             chapterOneParts.forEach(part=>{part.visible=true;});
             chapterOneSniperPickedUp=false; chapterOneSniperPickup.visible=false;
             chapterOneRepairConsole.visible=true;
-            adventureGuideGroup.visible = adventureMode;
+            adventureGuideGroup.visible = adventureMode && !explorationMode;
+            adventureGuideGroup.traverse(obj=>{ if(obj.isMesh) obj.visible=false; });
+            chapterOneParts.forEach(part=>{part.visible=false;});
+            if(chapterOneSniperPickup) chapterOneSniperPickup.visible=false;
+            if(chapterOneRepairConsole) chapterOneRepairConsole.visible=false;
+            cityPinGroup.visible=false;
             adventureBeaconMeshes.forEach(beacon => { beacon.visible=false; if(beacon.userData.ring) beacon.userData.ring.visible=false; });
             updateAdventureObjective();
             if (selectedGameMode !== 'online') delete document.body.dataset.onlineTeam;
@@ -5416,7 +5427,7 @@
             applyControlMode();
             respawnPlayer(true);
             // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
-            dummies.forEach(dummy => { dummy.group.visible = !trainingMode && !onlineBattleActive; });
+            dummies.forEach(dummy => { dummy.group.visible = !explorationMode && !trainingMode && !onlineBattleActive; });
             if (!trainingMode && !onlineBattleActive && !adventureMode) startRoundMatch();
             else {
                 roundModeActive=false;
@@ -5457,7 +5468,8 @@
             roleSkillButton.style.display = 'none';
             pauseOpenButton.style.display = 'block';
             document.getElementById('start-screen').style.display = 'none';
-            showAdventureTutorial();
+            if (!explorationMode) showAdventureTutorial();
+            else { adventureTutorial.style.display='none'; adventureHud.style.display='none'; adventureInteractButton.style.display='none'; }
             if (selectedControlMode === 'pc' && document.body.requestPointerLock) {
                 renderer.domElement.focus?.();
                 document.body.requestPointerLock();
@@ -5701,7 +5713,7 @@
             }
             updateDummies(delta);
             // アリアは戦闘中にプレイヤーへ同行し、近くの敵を援護射撃する。
-            if (adventureMode && chapterOneRoadEncounterStarted) {
+            if (adventureMode && !explorationMode && chapterOneRoadEncounterStarted) {
                 const roadEnemies = dummies.filter(d => d.isRoadGuard && d.isAlive);
                 if (roadEnemies.length) {
                     const followX = playerPos.x - Math.sin(yaw) * 2.8;
@@ -5737,7 +5749,7 @@
                     showRoleSkillNotice('アリア「よし、道は安全になったわ。街へ向かいましょう！」');
                 }
             }
-            if (adventureMode && chapterTwoStage === 'travel-to-city') {
+            if (adventureMode && !explorationMode && chapterTwoStage === 'travel-to-city') {
                 const cityDistance=Math.hypot(playerPos.x-cityDestination.x,playerPos.z-cityDestination.z);
                 const roadEnemiesLeft=dummies.some(d=>d.isRoadGuard&&d.isAlive);
                 if(cityDistance<8 && !roadEnemiesLeft) {
@@ -5750,7 +5762,7 @@
                     updateAdventureObjective();
                 }
             }
-            if (adventureMode) {
+            if (adventureMode && !explorationMode) {
                 const guideDistance = Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 adventureGuideGroup.visible = true;
                 adventureGuideGroup.rotation.y += delta * 0.35;
@@ -5770,6 +5782,14 @@
             } else {
                 adventureInteractButton.style.display = 'none';
                 adventureGuideGroup.visible = false;
+            }
+            if(explorationMode){
+                adventureHud.style.display='none';
+                adventureTutorial.style.display='none';
+                adventureInteractButton.style.display='none';
+                adventureGuideGroup.visible=false;
+                cityPinGroup.visible=false;
+                adventureBeaconMeshes.forEach(beacon=>{beacon.visible=false;if(beacon.userData.ring)beacon.userData.ring.visible=false;});
             }
             nearbyHealingStation = null;
             let closestStationDistance = Infinity;
