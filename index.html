@@ -2620,22 +2620,19 @@
                 const owned=item.type==='weapon'&&ownedWeapons.has(item.id);
                 const ammoItem=item.type==='ammo';
                 const hasWeapon=ammoItem&&ownedWeapons.has(item.id);
-                const alreadyFull=hasWeapon&&(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo;
-                const label=ammoItem?(!hasWeapon?'銃が必要':(alreadyFull?'満タン':'補充')):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
+                const reserveFull=hasWeapon&&(reserveAmmoByWeapon[item.id]||0)>=weapons[item.id].maxAmmo*5;
+                const label=ammoItem?(!hasWeapon?'銃が必要':(reserveFull?'弾薬上限':'購入')):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
                 const row=document.createElement('div');row.className='npc-trade-item';
                 const info=document.createElement('span');info.textContent=item.name+' — '+item.price+' credits';
                 const button=document.createElement('button');button.type='button';button.textContent=label;
-                button.disabled=(ammoItem?(!hasWeapon||alreadyFull):owned)||credits<item.price;
+                button.disabled=(ammoItem?(!hasWeapon||reserveFull):owned)||credits<item.price;
                 button.addEventListener('click',()=>{
-                    if(credits<item.price||(ammoItem&&(!ownedWeapons.has(item.id)||(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
+                    if(credits<item.price||(ammoItem&&(!ownedWeapons.has(item.id)||(reserveAmmoByWeapon[item.id]||0)>=weapons[item.id].maxAmmo*5))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
                     credits-=item.price;
                     if(item.type==='weapon'){ownedWeapons.add(item.id);ammoByWeapon[item.id]=weapons[item.id].maxAmmo;}
                     else if(item.type==='ammo'){
-                        ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
-                        if(currentWeapon===item.id){
-                            ammo=weapons[item.id].maxAmmo;
-                            document.getElementById('ammo-display').innerText=ammo+' / '+weapons[item.id].maxAmmo;
-                        }
+                        reserveAmmoByWeapon[item.id]=Math.min(weapons[item.id].maxAmmo*5,(reserveAmmoByWeapon[item.id]||0)+weapons[item.id].maxAmmo);
+                        if(currentWeapon===item.id) document.getElementById('ammo-display').innerText=ammoText(item.id);
                     }else if(item.id==='smoke')smokeCharges++;
                     else if(item.id==='grenade')grenadeCharges++;
                     renderNpcTrade(merchant);
@@ -2847,6 +2844,8 @@
         let currentWeapon = 'pistol';
         let ammo = weapons[currentWeapon].maxAmmo;
         const ammoByWeapon = Object.fromEntries(Object.entries(weapons).map(([id, data]) => [id, data.maxAmmo]));
+        const reserveAmmoByWeapon = Object.fromEntries(Object.keys(weapons).map(id => [id, 0]));
+        function ammoText(id=currentWeapon){return id==='knife'?'MELEE':trainingMode?'∞ / ∞':`${id===currentWeapon?ammo:(ammoByWeapon[id]??weapons[id].maxAmmo)} / ${weapons[id].maxAmmo} (+${reserveAmmoByWeapon[id]||0})`; }
         const backpackOverlay=document.getElementById('backpack-overlay');
         const backpackItems=document.getElementById('backpack-items');
         const backpackSummary=document.getElementById('backpack-summary');
@@ -2906,7 +2905,7 @@
             weaponIds.forEach(id=>{
                 const row=document.createElement('div');row.className='backpack-item';
                 const info=document.createElement('div');
-                const amount=id==='knife'?'近接装備':(ammoByWeapon[id]??weapons[id].maxAmmo)+' / '+weapons[id].maxAmmo+' 発';
+                const amount=id==='knife'?'近接装備':(ammoByWeapon[id]??weapons[id].maxAmmo)+' / '+weapons[id].maxAmmo+' 発（予備 '+(reserveAmmoByWeapon[id]||0)+' 発）';
                 info.innerHTML='<strong>'+((WEAPON_NAMES[id]||id))+'</strong><small>武器・弾薬：'+amount+'</small>';
                 const button=document.createElement('button');button.type='button';
                 button.textContent=id===currentWeapon?'装備中':'装備';
@@ -4001,9 +4000,9 @@
             if (now - lastShotTime < weapon.fireRate) return;
 
             lastShotTime = now;
-            if (!trainingMode) ammo--;
+            if (!trainingMode) { ammo--; ammoByWeapon[currentWeapon]=ammo; }
             if (trainingMode) trainingShots++;
-            document.getElementById('ammo-display').innerText = trainingMode ? '∞ / ∞' : `${ammo} / ${weapon.maxAmmo}`;
+            document.getElementById('ammo-display').innerText = ammoText(currentWeapon);
             gunGroup.position.z += 0.22;
 
             const blockers = scene.children.filter(object => object.userData.blocksShots);
@@ -4200,7 +4199,7 @@
             gunGroup.position.y = 0; gunGroup.position.z = 0;
             updateShotgunReticle();
             document.getElementById('weapon-display').innerText = WEAPON_NAMES[currentWeapon].toUpperCase();
-            document.getElementById('ammo-display').innerText = currentWeapon === 'knife' ? 'MELEE' : trainingMode ? '∞ / ∞' : `${ammo} / ${weapons[currentWeapon].maxAmmo}`;
+            document.getElementById('ammo-display').innerText = ammoText(currentWeapon);
             createGunModel(currentWeapon); setAiming(false);
             return true;
         }
@@ -4214,7 +4213,7 @@
         function startReload() {
             if (trainingMode || currentWeapon === 'knife') return;
             const weapon = weapons[currentWeapon];
-            if (!isReloading && ammo < weapon.maxAmmo) {
+            if (!isReloading && ammo < weapon.maxAmmo && (reserveAmmoByWeapon[currentWeapon]||0)>0) {
                 isReloading = true;
                 isFiring = false;
                 reloadTimer = 0;
@@ -6014,7 +6013,8 @@
             credits = trainingMode ? Infinity : adventureMode ? 1000 : 3000;
             trainingShopOpen = false;
             document.getElementById('pause-training-shop').style.display = 'none';
-            Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
+            Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; reserveAmmoByWeapon[id]=0; });
+            reserveAmmoByWeapon.pistol=adventureMode?24:0;
             ammoByWeapon.pistol = weapons.pistol.maxAmmo;
             ammo = currentWeapon === 'knife' ? 0 : ammoByWeapon[currentWeapon];
             document.getElementById('weapon-display').innerText = currentWeapon.toUpperCase();
@@ -6247,8 +6247,11 @@
                 if (reloadMagazineMesh && p >= 0.64) reloadMagazineMesh.position.copy(reloadMagazineHome);
                 if (reloadTimer >= weapon.reloadTime) {
                     isReloading = false;
-                    ammo = weapon.maxAmmo;
-                    document.getElementById('ammo-display').innerText = `${ammo} / ${weapon.maxAmmo}`;
+                    const needed=weapon.maxAmmo-ammo;
+                    const loaded=Math.min(needed,reserveAmmoByWeapon[currentWeapon]||0);
+                    ammo+=loaded; reserveAmmoByWeapon[currentWeapon]-=loaded;
+                    ammoByWeapon[currentWeapon]=ammo;
+                    document.getElementById('ammo-display').innerText=ammoText(currentWeapon);
                     reloadUI.style.display = 'none';
                     gunGroup.position.y = 0;
                     gunGroup.rotation.set(0,0,0);
