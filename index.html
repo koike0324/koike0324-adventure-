@@ -143,6 +143,48 @@
         #minimap {
             width: 100%;
             height: 100%;
+            display:block;
+        }
+        #minimap-container {
+            pointer-events:auto;
+            cursor:pointer;
+            z-index:30;
+            overflow:hidden;
+            box-shadow:0 2px 12px rgba(0,0,0,.45);
+        }
+        #minimap-hint {
+            position:absolute;right:4px;bottom:3px;padding:2px 5px;
+            border-radius:4px;background:rgba(0,0,0,.72);color:#fff;
+            font-size:9px;font-weight:900;letter-spacing:1px;pointer-events:none;
+        }
+        #world-map-overlay {
+            position:fixed;inset:0;z-index:2147483000;
+            display:flex;align-items:center;justify-content:center;
+            padding:14px;box-sizing:border-box;background:rgba(0,0,0,.86);
+            pointer-events:auto;
+        }
+        #world-map-overlay[hidden]{display:none!important;}
+        #world-map-panel {
+            width:min( min(94vw, 980px), 94vh);max-height:94vh;
+            display:flex;flex-direction:column;gap:10px;padding:12px;
+            box-sizing:border-box;border:1px solid rgba(150,210,230,.65);
+            border-radius:14px;background:linear-gradient(145deg,#18252a,#0b1218);
+            box-shadow:0 16px 60px rgba(0,0,0,.65);color:#fff;
+        }
+        #world-map-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+        #world-map-header strong{display:block;font-size:18px;letter-spacing:2px;}
+        #world-map-header small{display:block;color:#a9c0c8;font-size:11px;margin-top:2px;}
+        #world-map-close{width:42px;height:42px;border:1px solid #78909a;border-radius:9px;background:#263943;color:#fff;font-size:30px;line-height:1;cursor:pointer;}
+        #world-map-canvas{width:100%;height:auto;max-height:calc(94vh - 125px);object-fit:contain;aspect-ratio:1/1;background:#646452;border:1px solid #718078;border-radius:8px;touch-action:pan-y;}
+        #world-map-legend{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:11px;color:#e7eef0;}
+        #world-map-legend span{display:flex;align-items:center;gap:5px;}
+        #world-map-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+        .map-legend-player{background:#00ff70}.map-legend-city{background:#b7aaa0}.map-legend-factory{background:#8c5d47}.map-legend-forest{background:#315b3b}.map-legend-mountain{background:#a5a7a2}
+        @media(max-width:520px){
+            #minimap-container{width:112px;height:112px;top:12px;right:12px;}
+            #world-map-panel{width:96vw;padding:9px;gap:8px;}
+            #world-map-canvas{max-height:calc(90vh - 125px);}
+            #world-map-legend{gap:7px;font-size:9px;}
         }
 
         #crosshair {
@@ -1210,8 +1252,25 @@
             <div id="reload-bar-bg"><div id="reload-bar-fill"></div></div>
         </div>
 
-        <div id="minimap-container">
+        <div id="minimap-container" title="クリックして全体マップを開く">
             <canvas id="minimap"></canvas>
+            <span id="minimap-hint">MAP</span>
+        </div>
+        <div id="world-map-overlay" hidden>
+            <div id="world-map-panel">
+                <div id="world-map-header">
+                    <div><strong>WORLD MAP</strong><small>探索エリア全体図</small></div>
+                    <button id="world-map-close" type="button" aria-label="マップを閉じる">×</button>
+                </div>
+                <canvas id="world-map-canvas" width="1000" height="1000"></canvas>
+                <div id="world-map-legend">
+                    <span><i class="map-legend-player"></i>現在地</span>
+                    <span><i class="map-legend-city"></i>廃墟都市</span>
+                    <span><i class="map-legend-factory"></i>工業廃墟</span>
+                    <span><i class="map-legend-forest"></i>森林</span>
+                    <span><i class="map-legend-mountain"></i>山岳</span>
+                </div>
+            </div>
         </div>
 
         <div id="damage-indicators"></div>
@@ -2725,9 +2784,49 @@
         const mapX = x => (x - DUMMY_BOUNDS.minX) * MINIMAP_SCALE;
         const mapY = z => (DUMMY_BOUNDS.maxZ - z) * MINIMAP_SCALE + MINIMAP_OFFSET_Y;
 
+        const worldMapCanvas=document.getElementById('world-map-canvas');
+        const worldMapCtx=worldMapCanvas.getContext('2d');
+        const worldMapOverlay=document.getElementById('world-map-overlay');
+        const worldMapBounds={minX:-500,maxX:500,minZ:-500,maxZ:500};
+        function worldMapX(x){return (x-worldMapBounds.minX)/(worldMapBounds.maxX-worldMapBounds.minX)*worldMapCanvas.width;}
+        function worldMapY(z){return (worldMapBounds.maxZ-z)/(worldMapBounds.maxZ-worldMapBounds.minZ)*worldMapCanvas.height;}
+        function drawWorldMap(){
+            const ctx=worldMapCtx, w=worldMapCanvas.width, h=worldMapCanvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle='#766f50';ctx.fillRect(0,0,w,h);
+            // 各エリアを大きな地形ブロックとして描画
+            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(155),worldMapY(455),worldMapX(500)-worldMapX(155),worldMapY(155)-worldMapY(455));
+            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(-485),worldMapY(205),worldMapX(-205)-worldMapX(-485),worldMapY(-180)-worldMapY(205));
+            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(220),worldMapY(440),worldMapX(500)-worldMapX(220),worldMapY(160)-worldMapY(440));
+            ctx.fillStyle='#666765';
+            for(const [x,z,rx,rz] of [[-315,-305,112,100],[315,285,105,95],[-340,325,125,112],[325,-325,100,125]]){
+                ctx.beginPath();ctx.ellipse(worldMapX(x),worldMapY(z),rx,rz,0,0,Math.PI*2);ctx.fill();
+            }
+            // 旧道と広域道路
+            ctx.strokeStyle='#a69a7d';ctx.lineWidth=11;ctx.beginPath();
+            ctx.moveTo(worldMapX(0),worldMapY(-8));ctx.lineTo(worldMapX(38),worldMapY(30));ctx.lineTo(worldMapX(76),worldMapY(68));ctx.stroke();
+            ctx.strokeStyle='#555957';ctx.lineWidth=26;ctx.beginPath();ctx.moveTo(worldMapX(0),worldMapY(225));ctx.lineTo(worldMapX(0),worldMapY(375));ctx.stroke();
+            ctx.strokeStyle='#b7aa8d';ctx.lineWidth=2;ctx.setLineDash([12,10]);ctx.beginPath();ctx.moveTo(worldMapX(0),worldMapY(225));ctx.lineTo(worldMapX(0),worldMapY(375));ctx.stroke();ctx.setLineDash([]);
+            // 地域名
+            ctx.textAlign='center';ctx.font='bold 25px sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
+            for(const [name,x,z] of [['荒廃した街',64,-83],['工業廃墟',-300,-300],['森林地帯',330,-300],['荒野',-300,35],['山岳地帯',-315,-305],['高速道路',0,300],['森林地帯',330,300]]){ctx.fillText(name,worldMapX(x),worldMapY(z));}
+            // 現在地
+            const px=worldMapX(playerPos.x),py=worldMapY(playerPos.z);
+            ctx.fillStyle='#00ff70';ctx.strokeStyle='#ffffff';ctx.lineWidth=5;
+            ctx.beginPath();ctx.arc(px,py,10,0,Math.PI*2);ctx.fill();ctx.stroke();
+            ctx.save();ctx.translate(px,py);ctx.rotate(yaw+Math.PI);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(9,6);ctx.lineTo(0,2);ctx.lineTo(-9,6);ctx.closePath();ctx.fill();ctx.restore();
+            ctx.strokeStyle='rgba(255,255,255,.2)';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);
+        }
+        function openWorldMap(){drawWorldMap();worldMapOverlay.hidden=false;}
+        function closeWorldMap(){worldMapOverlay.hidden=true;}
+        document.getElementById('minimap-container').addEventListener('click',openWorldMap);
+        document.getElementById('world-map-close').addEventListener('click',closeWorldMap);
+        worldMapOverlay.addEventListener('click',e=>{if(e.target===worldMapOverlay)closeWorldMap();});
+        document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!worldMapOverlay.hidden)closeWorldMap();});
+
         function updateMinimap() {
             const adventureMap=!!adventureMode;
-            const chapterMapBounds={minX:-100,maxX:125,minZ:-105,maxZ:125};
+            const chapterMapBounds={minX:-500,maxX:500,minZ:-500,maxZ:500};
             const chapterMapScale=150/Math.max(chapterMapBounds.maxX-chapterMapBounds.minX,chapterMapBounds.maxZ-chapterMapBounds.minZ);
             const drawX=x=>adventureMap?(x-chapterMapBounds.minX)*chapterMapScale:mapX(x);
             const drawY=z=>adventureMap?(chapterMapBounds.maxZ-z)*chapterMapScale:mapY(z);
