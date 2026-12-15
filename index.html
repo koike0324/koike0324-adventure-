@@ -978,6 +978,19 @@
             border-radius: 50% !important;
             z-index: 45 !important;
         }
+        /* スプリントをジャンプボタンの左隣に配置 */
+        html.mobile-layout #sprint-button {
+            position: fixed !important;
+            top: auto !important;
+            right: calc(var(--hud-edge) + var(--hud-fire) + var(--hud-control-gap) + var(--hud-small) + var(--hud-control-gap)) !important;
+            bottom: var(--hud-edge) !important;
+            left: auto !important;
+            width: var(--hud-small) !important;
+            height: var(--hud-small) !important;
+            font-size: clamp(9px, 1.6vmin, 12px) !important;
+            border-radius: 50% !important;
+            z-index: 45 !important;
+        }
         /* アドベンチャーモードではグレネード・スモーク操作ボタンを表示しない */
         #use-smoke-button,
         #use-grenade-button { display: none !important; }
