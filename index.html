@@ -1134,13 +1134,14 @@
             z-index: 60 !important;
         }
 
-            /* HP・弾数をスタミナのすぐ上にまとめてコンパクト表示 */
-        #health-hud { bottom:58px!important; width:190px!important; min-width:0!important; padding:5px 8px 6px!important; border-width:1px!important; border-radius:7px!important; }
+            /* 左スティックと重ならないよう、左下HUD一式を右へ移動 */
+        #health-hud { left:clamp(150px,13vw,200px)!important; right:auto!important; transform:none!important; bottom:58px!important; width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important; min-width:0!important; padding:5px 8px 6px!important; border-width:1px!important; border-radius:7px!important; }
         #health-label-row { margin-bottom:3px!important; font-size:10px!important; }
         #health-value { font-size:10px!important; }
         #health-bar-bg { height:6px!important; }
-        #ammo-display { position:fixed!important; left:18px!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
-        #weapon-display { position:fixed!important; left:94px!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
+        #stamina-hud { left:clamp(150px,13vw,200px)!important; right:auto!important; width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important; }
+        #ammo-display { position:fixed!important; left:clamp(150px,13vw,200px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
+        #weapon-display { position:fixed!important; left:clamp(226px,calc(13vw + 76px),276px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
     </style>
 </head>
 <body>
