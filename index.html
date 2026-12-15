@@ -1513,25 +1513,39 @@
         const roofTileMat=new THREE.MeshStandardMaterial({color:0x68483d,roughness:0.94});
         const signMat=new THREE.MeshStandardMaterial({color:0xc49a5d,emissive:0x4a2d12,emissiveIntensity:0.18,roughness:0.78});
         function addBuilding(x,z,w,d,h=8,mat=wallMat) {
+            // 四面の壁に入口を残し、室内へ歩いて入れる小屋の骨格。
             addWall(x-w/2,z,w*0.22,d,h,mat);
             addWall(x+w/2,z,w*0.22,d,h,mat);
             addWall(x,z-d/2,w*0.62,0.8,h,mat);
             addWall(x,z+d/2,w*0.62,0.8,h,mat);
-            // 屋根の縁と瓦屋根。壁の上に載せる装飾で、通路は塞がない。
-            addVisualBox(x,h+0.22,z,w+1.25,0.48,d+1.25,roofTileMat);
-            addVisualBox(x,h+0.49,z,w+0.72,0.16,d+0.72,trimMat);
-            // 表裏の窓枠・窓ガラス・木製シャッター
+            addVisualBox(x,0.16,z,w-0.9,0.22,d-0.9,woodMat);
+            for(const px of [-1,1]) for(const pz of [-1,1]) {
+                addVisualBox(x+px*(w/2-0.42),h*0.48,z+pz*(d/2-0.42),0.34,h,0.34,woodMat);
+                addVisualBox(x+px*(w/2-0.35),0.42,z+pz*(d/2-0.35),0.78,0.65,0.78,stoneMat);
+            }
+            // 切妻屋根の左右斜面、棟木、軒先。
+            const roofFront=new THREE.Mesh(new THREE.BoxGeometry(w+1.5,0.28,d*0.58),roofTileMat);
+            roofFront.position.set(x,h+1.15,z+d*0.22);roofFront.rotation.x=0.42;roofFront.castShadow=true;scene.add(roofFront);
+            const roofBack=new THREE.Mesh(new THREE.BoxGeometry(w+1.5,0.28,d*0.58),roofTileMat);
+            roofBack.position.set(x,h+1.15,z-d*0.22);roofBack.rotation.x=-0.42;roofBack.castShadow=true;scene.add(roofBack);
+            addVisualBox(x,h+1.82,z,w+1.65,0.24,0.38,woodMat);
+            addVisualBox(x,h+0.35,z+d/2+0.18,w+1.2,0.24,0.5,woodMat);
+            // 窓枠、ガラス、鎧戸、玄関の庇と看板。
             for(const side of [-1,1]) {
                 const faceZ=z+side*(d/2+0.045);
                 for(const offset of [-w*0.19,w*0.19]) {
                     addVisualBox(x+offset,h*0.63,faceZ,2.55,1.95,0.12,trimMat);
                     addVisualBox(x+offset,h*0.63,faceZ+side*0.075,2.12,1.52,0.08,windowMat);
                     addVisualBox(x+offset,h*0.63-1.03,faceZ+side*0.13,2.7,0.12,0.2,woodMat);
+                    addVisualBox(x+offset,h*0.63,faceZ+side*0.14,0.1,1.5,0.18,woodMat);
                 }
-                // 玄関上の小さな庇と看板
                 addVisualBox(x,h*0.48,faceZ+side*0.2,3.1,0.22,0.65,woodMat);
                 addVisualBox(x,h*0.72,faceZ+side*0.18,2.25,0.42,0.16,signMat);
             }
+            // 煙突と雨どい。
+            addVisualBox(x+w*0.43,h*0.78,z+d*0.38,0.18,0.22,0.18,metalMat);
+            addVisualBox(x-w*0.28,h+1.35,z-d*0.18,0.72,1.45,0.72,brickMat);
+            addVisualBox(x-w*0.28,h+2.12,z-d*0.18,0.92,0.18,0.92,ruinedDarkMat);
         }
         function addArch(x,z,orientation='x',width=7,mat=damagedWallMat) {
             if(orientation==='x') {
