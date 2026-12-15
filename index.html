@@ -5929,8 +5929,10 @@
             playerPos.z = resolvedPlayer.z;
 
             if (glideActive && !isGrounded) {
-                velocityY = Math.max(velocityY, -0.075);
-                const glideForward = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(0.045*frameScale);
+                // 滑空は高度を保つ飛行ではなく、前進しながらゆっくり降下する滑空にする。
+                // 通常落下より少し弱い重力を加え、降下速度にも上限を設けて浮遊感をなくす。
+                velocityY = Math.max(velocityY - 0.0035 * frameScale, -0.11);
+                const glideForward = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(0.052*frameScale);
                 const glideResolved=moveWithCollision(playerPos.x,playerPos.z,glideForward.x,glideForward.z,PLAYER_RADIUS,playerPos.y-playerEyeHeight,playerPos.y+0.2,WORLD_BOUNDS);
                 playerPos.x=glideResolved.x; playerPos.z=glideResolved.z;
             } else {
