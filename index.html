@@ -5782,15 +5782,18 @@
                 const groundY=playerPos.y-playerEyeHeight;
                 playerAvatar.position.set(playerPos.x,groundY,playerPos.z);
                 playerAvatar.rotation.y=yaw;
-                camera.position.set(
-                    playerPos.x-Math.sin(yaw)*5.2,
-                    playerPos.y+1.35,
-                    playerPos.z+Math.cos(yaw)*5.2
+                // プレイヤーの進行方向の真後ろから、背中を追いかけるカメラにする。
+                // yaw=0 のとき前進方向は -Z なので、後方オフセットは +Z。
+                const cameraBehind = new THREE.Vector3(
+                    playerPos.x+Math.sin(yaw)*5.8,
+                    playerPos.y+2.0,
+                    playerPos.z+Math.cos(yaw)*5.8
                 );
+                camera.position.lerp(cameraBehind, 0.18);
                 camera.lookAt(
-                    playerPos.x+Math.sin(yaw)*0.2,
-                    playerPos.y+0.15,
-                    playerPos.z-Math.cos(yaw)*0.2
+                    playerPos.x-Math.sin(yaw)*0.45,
+                    playerPos.y+1.05,
+                    playerPos.z-Math.cos(yaw)*0.45
                 );
             }else{
                 camera.position.copy(playerPos);
