@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Ultimate Mobile FPS Arena</title>
+    <title>灰の大地 - オープンワールド探索</title>
     <style>
         html, body {
             width: 100%; height: 100%; margin: 0; overflow: hidden;
@@ -1359,8 +1359,8 @@
         }
 
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87CEEB);
-        scene.fog = new THREE.Fog(0x87CEEB, 15, 100);
+        scene.background = new THREE.Color(0xb8ad98);
+        scene.fog = new THREE.Fog(0xb8ad98, 115, 820);
 
         const getViewportSize = () => {
             // iPad Safari のアドレスバーや画面回転で変わる表示領域にも追従する
@@ -1391,8 +1391,11 @@
         healthHud.style.setProperty('display', 'none', 'important');
         healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:50%!important;right:auto!important;top:auto!important;bottom:18px!important;transform:translateX(-50%)!important;width: min(300px, 46vw)!important;min-width:190px!important;pointer-events:none!important;';
         
-        const light = new THREE.HemisphereLight(0xffffff, 0x80bb88, 2);
+        const light = new THREE.HemisphereLight(0xe8e1d1, 0x69634e, 1.65);
         scene.add(light);
+        const worldSun = new THREE.DirectionalLight(0xffdfb0, 1.15);
+        worldSun.position.set(-260, 420, 180);
+        scene.add(worldSun);
 
         // 新マップ：2サイト＋中央MIDを持つ、アセント風のオリジナル市街地マップ
         // 参考画像の「A/Bサイト・中央接続・複数侵入路」を取り入れ、建物配置は独自構成にする。
