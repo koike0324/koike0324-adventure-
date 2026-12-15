@@ -2496,13 +2496,14 @@
         let explorationMode = false;
         // 自由探索用の会話NPC。拠点・平原・街・森・採石場などに点在させる。
         const explorationNPCs = [];
+        // NPCは配置エリアに合わせた専門の役割を持つ。
         const explorationNPCLines = [
-            {name:'ミナ',x:7,z:-5,color:0x4b7890,lines:['このあたりは昔、小さな集落だったんだ。','焚き火のそばは落ち着くね。遠くへ行くなら準備を忘れずに。']},
-            {name:'レン',x:-42,z:112,color:0x9b7548,lines:['平原の先には古い道路が続いているよ。','風が強い日は砂ぼこりで遠くが見えにくいんだ。']},
-            {name:'ユイ',x:83,z:-68,color:0x8a668e,lines:['街の建物には入れる場所もあるみたい。','この街にはまだ使えそうな物資が残っているかもしれないね。']},
-            {name:'ダン',x:330,z:270,color:0x66845b,lines:['森の奥は静かだけど、道に迷いやすいよ。','集落の人たちは、無線塔からの連絡を待っているんだ。']},
-            {name:'ソラ',x:-390,z:55,color:0x9b6656,lines:['ここは昔、石を切り出していた場所らしい。','足元に気をつけて。崩れた岩が多いからね。']},
-            {name:'ケイ',x:235,z:-230,color:0x557f86,lines:['あの通信塔、まだ動かせるのかな。','高い場所からなら、周囲の地形をよく見渡せるよ。']}
+            {name:'ミナ',role:'補給担当',area:'ホープの拠点',x:7,z:-5,color:0x4b7890,lines:['私は拠点の補給担当。探索に出る人の食料や道具を管理しているよ。','遠出する前に装備と持ち物を確認してね。','拠点に戻ったら、見つけた物資のことを教えて。']},
+            {name:'レン',role:'平原の斥候',area:'平原',x:-42,z:112,color:0x9b7548,lines:['平原の斥候をしているレンだ。道や見通しのいい場所を調べている。','古い道路沿いは遠くまで見渡せるけど、身を隠せる場所は少ないよ。','平原を横切るなら、目印になる岩や道路を見失わないように。']},
+            {name:'ユイ',role:'廃墟の物資調査員',area:'廃墟都市',x:83,z:-68,color:0x8a668e,lines:['私は廃墟都市の物資調査員。使えそうな建物や物資を探しているの。','建物の中や路地には、まだ調べられる場所が残っているかもしれない。','崩れた建物には近づきすぎないで。安全な道を選んでね。']},
+            {name:'ダン',role:'森林レンジャー',area:'森林集落',x:330,z:270,color:0x66845b,lines:['森の見回りをしているレンジャーのダンだよ。','森では道を見失いやすいから、来た方向と目印を覚えておくといい。','集落の周辺で異常がないか確認しているんだ。']},
+            {name:'ソラ',role:'採石場の整備士',area:'採石場',x:-390,z:55,color:0x9b6656,lines:['採石場の設備を点検している整備士のソラだ。','古い機械や足場は傷んでいることがある。周囲をよく見て進んで。','岩場では無理に近道せず、通りやすい道を探すのがいいよ。']},
+            {name:'ケイ',role:'通信技師',area:'無線塔',x:235,z:-230,color:0x557f86,lines:['無線塔を調べている通信技師のケイだ。','アンテナや配線が直れば、離れた場所とも連絡できるかもしれない。','高所は風が強い。足元に注意して作業しているよ。']}
         ];
         function createExplorationNPC(data,index){
             const group=new THREE.Group();
@@ -6130,7 +6131,7 @@
                 adventureBeaconMeshes.forEach(beacon=>{beacon.visible=false;if(beacon.userData.ring)beacon.userData.ring.visible=false;});
                 const npcTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=npcTarget?'block':'none';
-                if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'と話す';
+                if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'（'+npcTarget.npc.userData.explorationNPC.role+'）';
                 explorationNPCs.forEach((npc,i)=>{npc.visible=true;npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
             }
             nearbyHealingStation = null;
