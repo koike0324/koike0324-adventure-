@@ -254,7 +254,7 @@
         #jump-button.mobile-visible { display: flex; }
         #crouch-button { bottom: 130px; right: 160px; width: 80px; height: 80px; background: rgba(40, 190, 150, 0.68); font-size: 13px; display: none; }
         #crouch-button.mobile-visible { display: flex !important; }
-        #sprint-button { bottom: 220px; right: 130px; width: 80px; height: 80px; background: rgba(70, 130, 255, 0.68); font-size: 13px; display: none; }
+        #sprint-button { bottom: 310px; right: 130px; width: 80px; height: 80px; background: rgba(70, 130, 255, 0.68); font-size: 13px; display: none; }
         #sprint-button.mobile-visible { display: flex !important; }
         #reload-button { bottom: 40px; right: 40px; width: 80px; height: 80px; background: rgba(80, 80, 80, 0.8); font-size: 13px; display: none; }
         #reload-button.mobile-visible { display: flex; }
@@ -414,8 +414,6 @@
         #stamina-hud { position:fixed; left:18px; bottom:18px; z-index:100; width:190px; color:#fff; font:700 13px sans-serif; text-shadow:0 1px 3px #000; pointer-events:none; }
         #stamina-bar-bg { height:10px; margin-top:5px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.7); border-radius:8px; overflow:hidden; }
         #stamina-bar-fill { width:100%; height:100%; background:linear-gradient(90deg,#38d878,#a4f36b); }
-        #glide-button { bottom:310px; right:130px; width:80px; height:80px; background:rgba(30,160,190,.78); font-size:13px; display:none; }
-        #glide-button.mobile-visible { display:flex !important; }
         #controls-guide {
             position: absolute; bottom: 20px; right: 20px; color: #000; font-size: 12px;
             background: rgba(255,255,255,0.7); padding: 10px 15px; border-radius: 8px;
@@ -1280,7 +1278,6 @@
         <div id="jump-button" class="btn">JUMP</div>
         <div id="crouch-button" class="btn">CROUCH<br>HOLD</div>
         <div id="sprint-button" class="btn">SPRINT</div>
-        <div id="glide-button" class="btn">GLIDE</div>
         <div id="weapon-swap-button" class="btn">SWAP<br>GUN</div>
         <div id="reload-button" class="btn">RELOAD</div>
 
@@ -2822,53 +2819,16 @@
         let stamina = 100;
         const MAX_STAMINA = 100;
         const SPRINT_STAMINA_RATE = 22;
-        const GLIDE_STAMINA_RATE = 14;
-        let glideActive = false;
         let slideTimer = 0;
         const slideDuration = 0.72;
         const slideStartSpeed = 0.42;
         const slideDirection = new THREE.Vector3();
         const playerPos = new THREE.Vector3(0, STANDING_EYE_HEIGHT, 10);
-        // 三人称用プレイヤー外見モデル（簡易冒険者モデル）
-        let cameraViewMode = 'first';
-        const playerAvatar = new THREE.Group();
-        const avatarCloth = new THREE.MeshStandardMaterial({color:0x315b72,roughness:0.92});
-        const avatarLeather = new THREE.MeshStandardMaterial({color:0x49362a,roughness:0.95});
-        const avatarSkin = new THREE.MeshStandardMaterial({color:0xc58f70,roughness:0.92});
-        const avatarHair = new THREE.MeshStandardMaterial({color:0x30251f,roughness:0.98});
-        const avatarBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.72,4,8),avatarCloth);
-        avatarBody.position.y=0.98; playerAvatar.add(avatarBody);
-        const avatarHead = new THREE.Mesh(new THREE.SphereGeometry(0.23,12,10),avatarSkin);
-        avatarHead.position.y=1.68; playerAvatar.add(avatarHead);
-        const avatarHairCap = new THREE.Mesh(new THREE.SphereGeometry(0.235,12,8,0,Math.PI*2,0,Math.PI*0.58),avatarHair);
-        avatarHairCap.position.y=1.73; playerAvatar.add(avatarHairCap);
-        const avatarLegMat = new THREE.MeshStandardMaterial({color:0x28323a,roughness:0.95});
-        for(const side of [-1,1]){
-            const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.48,3,7),avatarLegMat);
-            leg.position.set(side*0.16,0.34,0); playerAvatar.add(leg);
-            const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105,0.48,3,7),avatarSkin);
-            arm.position.set(side*0.42,1.02,0); arm.rotation.z=side*0.12; playerAvatar.add(arm);
-        }
-        const gliderCanopy = new THREE.Mesh(new THREE.SphereGeometry(1,18,10),new THREE.MeshStandardMaterial({color:0xe6a83b,side:THREE.DoubleSide,roughness:0.8}));
-        gliderCanopy.scale.set(1.55,0.16,0.62); gliderCanopy.position.set(0,2.35,0.18); playerAvatar.add(gliderCanopy);
-        const gliderRopeMat = new THREE.LineBasicMaterial({color:0x3b3025});
-        for(const side of [-1,1]){
-            const ropeGeo=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(side*1.25,2.3,0.18),new THREE.Vector3(side*0.28,1.15,0)]);
-            playerAvatar.add(new THREE.Line(ropeGeo,gliderRopeMat));
-        }
-        playerAvatar.visible=false;
-        scene.add(playerAvatar);
-        // 通常は一人称、滑空中だけ自動で三人称に切り替える。
         function updateStaminaUI(){
             const pct=Math.max(0,Math.min(100,stamina));
             document.getElementById('stamina-value').textContent=String(Math.ceil(pct));
             document.getElementById('stamina-bar-fill').style.width=pct+'%';
         }
-        function toggleGlide(){
-            if(glideActive){ glideActive=false; return; }
-            if(!isGrounded && stamina>=5) glideActive=true;
-        }
-
         const MOVE_SPEED = 0.15;
         const PLAYER_RADIUS = 0.5;
         const MAX_PLAYER_HP = 100;
@@ -3279,7 +3239,6 @@
                 interactAdventure();
                 useHealingStation();
             }
-            if (e.code === 'KeyG' && !e.repeat) { e.preventDefault(); toggleGlide(); }
         });
         window.addEventListener('keyup', e => {
             keys[e.key.toLowerCase()] = false;
@@ -3961,8 +3920,6 @@
         crouchButton.addEventListener('pointerup', releaseCrouchButton);
         crouchButton.addEventListener('pointercancel', releaseCrouchButton);
         crouchButton.addEventListener('lostpointercapture', releaseCrouchButton);
-        const glideButton = document.getElementById('glide-button');
-        glideButton.addEventListener('pointerdown', e => { e.preventDefault(); try { glideButton.setPointerCapture(e.pointerId); } catch (_) {} toggleGlide(); });
         const sprintButton = document.getElementById('sprint-button');
         const setSprintInput = held => { sprintInputHeld = held; };
         sprintButton.addEventListener('pointerdown', e => {
@@ -5284,7 +5241,7 @@
         });
         function applyControlMode() {
             const screenMode = selectedControlMode === 'screen';
-            ['joystick-container','fire-button','jump-button','crouch-button','weapon-swap-button','reload-button','ads-button','sprint-button','glide-button'].forEach(id => {
+            ['joystick-container','fire-button','jump-button','crouch-button','weapon-swap-button','reload-button','ads-button','sprint-button'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.toggle('mobile-visible', screenMode);
@@ -5775,30 +5732,8 @@
         });
 
         function updateCameraView(){
-            cameraViewMode = glideActive ? 'third' : 'first';
-            playerAvatar.visible = glideActive;
-            gunGroup.visible = !glideActive;
-            if(cameraViewMode==='third'){
-                const groundY=playerPos.y-playerEyeHeight;
-                playerAvatar.position.set(playerPos.x,groundY,playerPos.z);
-                playerAvatar.rotation.y=yaw;
-                // プレイヤーの進行方向の真後ろから、背中を追いかけるカメラにする。
-                // yaw=0 のとき前進方向は -Z なので、後方オフセットは +Z。
-                const cameraBehind = new THREE.Vector3(
-                    playerPos.x+Math.sin(yaw)*5.8,
-                    playerPos.y+2.0,
-                    playerPos.z+Math.cos(yaw)*5.8
-                );
-                camera.position.lerp(cameraBehind, 0.18);
-                camera.lookAt(
-                    playerPos.x-Math.sin(yaw)*0.45,
-                    playerPos.y+1.05,
-                    playerPos.z-Math.cos(yaw)*0.45
-                );
-            }else{
-                camera.position.copy(playerPos);
-                camera.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
-            }
+            camera.position.copy(playerPos);
+            camera.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
         }
 
         let minimapUpdateTimer = 0;
@@ -5890,12 +5825,10 @@
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             const crouchingNow = crouchInputHeld || slideTimer > 0;
             const wantsSprint = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
-            const sprintingNow = wantsSprint && stamina > 0.5 && !glideActive;
+            const sprintingNow = wantsSprint && stamina > 0.5;
             const desiredSpeed = MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
             if (sprintingNow) stamina = Math.max(0, stamina - SPRINT_STAMINA_RATE * delta);
-            else if (!glideActive) stamina = Math.min(MAX_STAMINA, stamina + 17 * delta);
-            if (glideActive) stamina = Math.max(0, stamina - GLIDE_STAMINA_RATE * delta);
-            if (stamina <= 0 && glideActive) glideActive = false;
+            else stamina = Math.min(MAX_STAMINA, stamina + 17 * delta);
             updateStaminaUI();
             const desiredVelocity = moveVec.clone().multiplyScalar(desiredSpeed);
             const acceleration = isGrounded ? (desiredVelocity.lengthSq() > 0.0001 ? 11 : 8) : 2.2;
@@ -5931,23 +5864,13 @@
             playerPos.x = resolvedPlayer.x;
             playerPos.z = resolvedPlayer.z;
 
-            if (glideActive && !isGrounded) {
-                // 滑空は高度を保つ飛行ではなく、前進しながらゆっくり降下する滑空にする。
-                // 通常落下より少し弱い重力を加え、降下速度にも上限を設けて浮遊感をなくす。
-                velocityY = Math.max(velocityY - 0.0035 * frameScale, -0.11);
-                const glideForward = new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)).multiplyScalar(0.052*frameScale);
-                const glideResolved=moveWithCollision(playerPos.x,playerPos.z,glideForward.x,glideForward.z,PLAYER_RADIUS,playerPos.y-playerEyeHeight,playerPos.y+0.2,WORLD_BOUNDS);
-                playerPos.x=glideResolved.x; playerPos.z=glideResolved.z;
-            } else {
-                velocityY -= 0.019 * frameScale;
-            }
+            velocityY -= 0.019 * frameScale;
             playerPos.y += velocityY * frameScale;
             const groundEyeHeight = getGroundHeightAt(playerPos.x,playerPos.z) + playerEyeHeight;
             if (playerPos.y <= groundEyeHeight) {
                 playerPos.y = groundEyeHeight;
                 velocityY = 0;
                 isGrounded = true;
-                glideActive = false;
             } else {
                 // 足元の地面が下がった場合も空中状態に切り替え、崖から自然に落下できるようにする
                 isGrounded = false;
