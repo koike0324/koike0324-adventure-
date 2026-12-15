@@ -2621,12 +2621,11 @@
                 const ammoItem=item.type==='ammo';
                 const hasWeapon=ammoItem&&ownedWeapons.has(item.id);
                 const alreadyFull=hasWeapon&&(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo;
-                if(ammoItem&&!hasWeapon)return;
-                const label=ammoItem?(alreadyFull?'満タン':'補充'):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
+                const label=ammoItem?(!hasWeapon?'銃が必要':(alreadyFull?'満タン':'補充')):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
                 const row=document.createElement('div');row.className='npc-trade-item';
                 const info=document.createElement('span');info.textContent=item.name+' — '+item.price+' credits';
                 const button=document.createElement('button');button.type='button';button.textContent=label;
-                button.disabled=(ammoItem?alreadyFull:owned)||credits<item.price;
+                button.disabled=(ammoItem?(!hasWeapon||alreadyFull):owned)||credits<item.price;
                 button.addEventListener('click',()=>{
                     if(credits<item.price||(ammoItem&&(!ownedWeapons.has(item.id)||(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
                     credits-=item.price;
@@ -6011,7 +6010,7 @@
             trainingShots = 0; trainingHits = 0;
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = adventureMode ? 'knife' : 'pistol';
-            ownedWeapons = adventureMode ? new Set(['knife']) : new Set(['pistol']);
+            ownedWeapons = adventureMode ? new Set(['knife','pistol']) : new Set(['pistol']);
             credits = trainingMode ? Infinity : adventureMode ? 1000 : 3000;
             trainingShopOpen = false;
             document.getElementById('pause-training-shop').style.display = 'none';
