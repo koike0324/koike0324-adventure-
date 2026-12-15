@@ -2494,6 +2494,44 @@
         let adventureMode = false;
         // 一時的な自由探索モード：ストーリー進行・任務UI・案内NPCを停止する。
         let explorationMode = false;
+        // 自由探索用の会話NPC。拠点・平原・街・森・採石場などに点在させる。
+        const explorationNPCs = [];
+        const explorationNPCLines = [
+            {name:'ミナ',x:7,z:-5,color:0x4b7890,lines:['このあたりは昔、小さな集落だったんだ。','焚き火のそばは落ち着くね。遠くへ行くなら準備を忘れずに。']},
+            {name:'レン',x:-42,z:112,color:0x9b7548,lines:['平原の先には古い道路が続いているよ。','風が強い日は砂ぼこりで遠くが見えにくいんだ。']},
+            {name:'ユイ',x:83,z:-68,color:0x8a668e,lines:['街の建物には入れる場所もあるみたい。','この街にはまだ使えそうな物資が残っているかもしれないね。']},
+            {name:'ダン',x:330,z:270,color:0x66845b,lines:['森の奥は静かだけど、道に迷いやすいよ。','集落の人たちは、無線塔からの連絡を待っているんだ。']},
+            {name:'ソラ',x:-390,z:55,color:0x9b6656,lines:['ここは昔、石を切り出していた場所らしい。','足元に気をつけて。崩れた岩が多いからね。']},
+            {name:'ケイ',x:235,z:-230,color:0x557f86,lines:['あの通信塔、まだ動かせるのかな。','高い場所からなら、周囲の地形をよく見渡せるよ。']}
+        ];
+        function createExplorationNPC(data,index){
+            const group=new THREE.Group();
+            const clothes=new THREE.MeshStandardMaterial({color:data.color,roughness:0.9});
+            const skin=new THREE.MeshStandardMaterial({color:0xc99570,roughness:0.95});
+            const dark=new THREE.MeshStandardMaterial({color:0x343638,roughness:1});
+            const body=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.42,1.05,8),clothes);
+            body.position.y=1.12;group.add(body);
+            const head=new THREE.Mesh(new THREE.SphereGeometry(0.27,10,8),skin);
+            head.position.y=1.88;group.add(head);
+            const hair=new THREE.Mesh(new THREE.SphereGeometry(0.275,8,6,0,Math.PI*2,0,Math.PI*0.55),dark);
+            hair.position.y=2.02;group.add(hair);
+            for(const side of [-1,1]){
+                const leg=new THREE.Mesh(new THREE.BoxGeometry(0.18,0.62,0.2),dark);
+                leg.position.set(side*0.16,0.34,0);group.add(leg);
+                const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.11,0.72,6),clothes);
+                arm.position.set(side*0.43,1.18,0);arm.rotation.z=side*0.12;group.add(arm);
+            }
+            group.position.set(data.x,getGroundHeightAt(data.x,data.z),data.z);
+            group.rotation.y=index*1.7;
+            group.userData.explorationNPC=data;
+            group.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+            scene.add(group);explorationNPCs.push(group);
+        }
+        explorationNPCs.length=0;
+        explorationNPCLines.forEach(createExplorationNPC);
+        let activeExplorationNPC=null;
+        let explorationNPCChatIndex={};
+
         function renderAdventureTutorial() {
             if (!adventureTutorial || adventureTutorialIndex < 0 || adventureTutorialIndex >= adventureTutorialPages.length) {
                 adventureTutorial.style.display = 'none';
@@ -2524,7 +2562,14 @@
         adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
 
         function getAdventureInteractionTarget() {
-            if (explorationMode) return null;
+            if (explorationMode) {
+                let nearest=null,nearestDistance=7;
+                for(const npc of explorationNPCs){
+                    const distance=Math.hypot(playerPos.x-npc.position.x,playerPos.z-npc.position.z);
+                    if(distance<nearestDistance){nearest={type:'exploration-npc',npc,distance};nearestDistance=distance;}
+                }
+                return nearest;
+            }
             if (chapterOneStage === 'not-started' || chapterOneStage === 'return-to-guide' || chapterTwoStage === 'available' || chapterTwoStage === 'return-to-guide') {
                 const distance=Math.hypot(playerPos.x-adventureGuidePosition.x,playerPos.z-adventureGuidePosition.z);
                 return distance<10 ? {type:'guide',distance} : null;
@@ -2565,10 +2610,16 @@
             else adventureObjective.textContent = '第1章クリア：次の目的地は廃墟都市だ';
         }
         function interactAdventure() {
-            if (explorationMode) return;
             if (!adventureMode || !gameStarted || isPaused) return;
             const target=getAdventureInteractionTarget();
             if (!target) return;
+            if(target.type==='exploration-npc'){
+                const data=target.npc.userData.explorationNPC;
+                const index=explorationNPCChatIndex[data.name]||0;
+                showRoleSkillNotice(data.name+'「'+data.lines[index%data.lines.length]+'」');
+                explorationNPCChatIndex[data.name]=index+1;
+                return;
+            }
             if(target.type==='guide' && chapterTwoStage==='available'){
                 chapterTwoStage='find-sniper'; adventureQuestState='active'; adventureBeaconCount=0;
                 chapterOneSniperPickup.visible=true;
@@ -6072,10 +6123,13 @@
             if(explorationMode){
                 adventureHud.style.display='none';
                 adventureTutorial.style.display='none';
-                adventureInteractButton.style.display='none';
                 adventureGuideGroup.visible=false;
                 cityPinGroup.visible=false;
                 adventureBeaconMeshes.forEach(beacon=>{beacon.visible=false;if(beacon.userData.ring)beacon.userData.ring.visible=false;});
+                const npcTarget=getAdventureInteractionTarget();
+                adventureInteractButton.style.display=npcTarget?'block':'none';
+                if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'と話す';
+                explorationNPCs.forEach((npc,i)=>{npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
             }
             nearbyHealingStation = null;
             let closestStationDistance = Infinity;
