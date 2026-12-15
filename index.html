@@ -369,6 +369,12 @@
             pointer-events: none;
         }
 
+        #view-toggle {
+            position:fixed; top:14px; right:14px; z-index:1200;
+            padding:10px 14px; border:1px solid rgba(255,255,255,.65);
+            border-radius:10px; background:rgba(12,24,36,.86); color:#fff;
+            font-weight:700; font-size:14px; cursor:pointer;
+        }
         #controls-guide {
             position: absolute; bottom: 20px; right: 20px; color: #000; font-size: 12px;
             background: rgba(255,255,255,0.7); padding: 10px 15px; border-radius: 8px;
@@ -1051,6 +1057,7 @@
     </style>
 </head>
 <body>
+    <button id="view-toggle" type="button">視点：一人称</button>
 
     <div id="start-screen">
         <div id="start-panel">
@@ -2551,6 +2558,36 @@
         const slideStartSpeed = 0.42;
         const slideDirection = new THREE.Vector3();
         const playerPos = new THREE.Vector3(0, STANDING_EYE_HEIGHT, 10);
+        // 三人称用プレイヤー外見モデル（簡易冒険者モデル）
+        let cameraViewMode = 'first';
+        const playerAvatar = new THREE.Group();
+        const avatarCloth = new THREE.MeshStandardMaterial({color:0x315b72,roughness:0.92});
+        const avatarLeather = new THREE.MeshStandardMaterial({color:0x49362a,roughness:0.95});
+        const avatarSkin = new THREE.MeshStandardMaterial({color:0xc58f70,roughness:0.92});
+        const avatarHair = new THREE.MeshStandardMaterial({color:0x30251f,roughness:0.98});
+        const avatarBody = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.72,4,8),avatarCloth);
+        avatarBody.position.y=0.98; playerAvatar.add(avatarBody);
+        const avatarHead = new THREE.Mesh(new THREE.SphereGeometry(0.23,12,10),avatarSkin);
+        avatarHead.position.y=1.68; playerAvatar.add(avatarHead);
+        const avatarHairCap = new THREE.Mesh(new THREE.SphereGeometry(0.235,12,8,0,Math.PI*2,0,Math.PI*0.58),avatarHair);
+        avatarHairCap.position.y=1.73; playerAvatar.add(avatarHairCap);
+        const avatarLegMat = new THREE.MeshStandardMaterial({color:0x28323a,roughness:0.95});
+        for(const side of [-1,1]){
+            const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.48,3,7),avatarLegMat);
+            leg.position.set(side*0.16,0.34,0); playerAvatar.add(leg);
+            const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.105,0.48,3,7),avatarSkin);
+            arm.position.set(side*0.42,1.02,0); arm.rotation.z=side*0.12; playerAvatar.add(arm);
+        }
+        playerAvatar.visible=false;
+        scene.add(playerAvatar);
+        const viewToggleButton=document.getElementById('view-toggle');
+        viewToggleButton.addEventListener('click',()=>{
+            cameraViewMode=cameraViewMode==='first'?'third':'first';
+            viewToggleButton.textContent=cameraViewMode==='first'?'視点：一人称':'視点：三人称';
+            playerAvatar.visible=cameraViewMode==='third';
+            gunGroup.visible=cameraViewMode==='first';
+        });
+
         const MOVE_SPEED = 0.15;
         const PLAYER_RADIUS = 0.5;
         const MAX_PLAYER_HP = 100;
@@ -5260,12 +5297,33 @@
             }
         });
 
+        function updateCameraView(){
+            if(cameraViewMode==='third'){
+                const groundY=playerPos.y-playerEyeHeight;
+                playerAvatar.position.set(playerPos.x,groundY,playerPos.z);
+                playerAvatar.rotation.y=yaw;
+                camera.position.set(
+                    playerPos.x-Math.sin(yaw)*5.2,
+                    playerPos.y+1.35,
+                    playerPos.z+Math.cos(yaw)*5.2
+                );
+                camera.lookAt(
+                    playerPos.x+Math.sin(yaw)*0.2,
+                    playerPos.y+0.15,
+                    playerPos.z-Math.cos(yaw)*0.2
+                );
+            }else{
+                camera.position.copy(playerPos);
+                camera.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
+            }
+        }
+
         let minimapUpdateTimer = 0;
         let aliveHudUpdateTimer = 0;
         function animate() {
             requestAnimationFrame(animate);
             if (!gameStarted || isPaused || roundTransition || buyPhaseActive) {
-                camera.position.copy(playerPos);
+                updateCameraView();
                 camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
                 renderer.render(scene, camera);
                 return;
@@ -5572,7 +5630,7 @@
                 updateMinimap();
                 minimapUpdateTimer = 0;
             }
-            camera.position.copy(playerPos);
+            updateCameraView();
             const horizontalSpeed = Math.hypot(horizontalVelocity.x,horizontalVelocity.z);
             const walkAmount = isGrounded ? Math.min(1,horizontalSpeed/(MOVE_SPEED*1.35)) : 0;
             locomotionCycle += delta * (sprintingNow ? 14 : 9) * walkAmount;
