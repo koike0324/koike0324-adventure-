@@ -172,10 +172,15 @@
             box-shadow:0 16px 60px rgba(0,0,0,.65);color:#fff;
         }
         #world-map-header{display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+        #world-map-tools{display:flex;align-items:center;justify-content:center;gap:10px;flex-shrink:0;}
+        #world-map-tools button{min-width:42px;height:38px;border:1px solid #78909a;border-radius:8px;background:#263943;color:#fff;font-size:22px;font-weight:800;cursor:pointer;}
+        #world-map-zoom-label{min-width:52px;text-align:center;color:#dce8ec;font-size:12px;font-weight:700;}
+        #world-map-scroll{width:100%;max-height:calc(94vh - 175px);overflow:auto;border-radius:8px;touch-action:pan-x pan-y;overscroll-behavior:contain;}
+        #world-map-scroll #world-map-canvas{display:block;width:100%;height:auto;max-height:none;max-width:none;aspect-ratio:1/1;touch-action:pan-x pan-y;}
         #world-map-header strong{display:block;font-size:18px;letter-spacing:2px;}
         #world-map-header small{display:block;color:#a9c0c8;font-size:11px;margin-top:2px;}
         #world-map-close{width:42px;height:42px;border:1px solid #78909a;border-radius:9px;background:#263943;color:#fff;font-size:30px;line-height:1;cursor:pointer;}
-        #world-map-canvas{width:100%;height:auto;max-height:calc(94vh - 125px);object-fit:contain;aspect-ratio:1/1;background:#646452;border:1px solid #718078;border-radius:8px;touch-action:pan-y;}
+        #world-map-canvas{background:#646452;border:1px solid #718078;border-radius:8px;}
         #world-map-legend{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;font-size:11px;color:#e7eef0;}
         #world-map-legend span{display:flex;align-items:center;gap:5px;}
         #world-map-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;}
@@ -183,7 +188,7 @@
         @media(max-width:520px){
             #minimap-container{width:112px;height:112px;top:12px;right:12px;}
             #world-map-panel{width:96vw;padding:9px;gap:8px;}
-            #world-map-canvas{max-height:calc(90vh - 125px);}
+            #world-map-scroll{max-height:calc(90vh - 175px);}
             #world-map-legend{gap:7px;font-size:9px;}
         }
 
@@ -1261,7 +1266,13 @@
                     <div><strong>WORLD MAP</strong><small>探索エリア全体図</small></div>
                     <button id="world-map-close" type="button" aria-label="マップを閉じる">×</button>
                 </div>
-                <canvas id="world-map-canvas" width="1000" height="1000"></canvas>
+                <div id="world-map-tools">
+                    <button id="world-map-zoom-out" type="button" aria-label="縮小">−</button>
+                    <span id="world-map-zoom-label">100%</span>
+                    <button id="world-map-zoom-in" type="button" aria-label="拡大">＋</button>
+                    <button id="world-map-zoom-reset" type="button" aria-label="倍率をリセット">リセット</button>
+                </div>
+                <div id="world-map-scroll"><canvas id="world-map-canvas" width="1000" height="1000"></canvas></div>
                 <div id="world-map-legend">
                     <span><i class="map-legend-player"></i>現在地</span>
                     <span><i class="map-legend-city"></i>廃墟都市</span>
@@ -3081,7 +3092,23 @@
             ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(9,6);ctx.lineTo(0,2);ctx.lineTo(-9,6);ctx.closePath();ctx.fill();ctx.restore();
             ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);
         }
-        function openWorldMap(){drawWorldMap();worldMapOverlay.hidden=false;}
+        let worldMapZoom=1;
+        const worldMapScroll=document.getElementById('world-map-scroll');
+        const worldMapZoomLabel=document.getElementById('world-map-zoom-label');
+        function applyWorldMapZoom(){
+            worldMapCanvas.style.width=(worldMapZoom*100)+'%';
+            worldMapZoomLabel.textContent=Math.round(worldMapZoom*100)+'%';
+        }
+        document.getElementById('world-map-zoom-in').addEventListener('click',()=>{
+            worldMapZoom=Math.min(2.5,+(worldMapZoom+0.25).toFixed(2));applyWorldMapZoom();
+        });
+        document.getElementById('world-map-zoom-out').addEventListener('click',()=>{
+            worldMapZoom=Math.max(1,+(worldMapZoom-0.25).toFixed(2));applyWorldMapZoom();
+        });
+        document.getElementById('world-map-zoom-reset').addEventListener('click',()=>{
+            worldMapZoom=1;applyWorldMapZoom();worldMapScroll.scrollTo({left:0,top:0});
+        });
+        function openWorldMap(){worldMapZoom=1;applyWorldMapZoom();drawWorldMap();worldMapOverlay.hidden=false;}
         function closeWorldMap(){worldMapOverlay.hidden=true;}
         document.getElementById('minimap-container').addEventListener('click',openWorldMap);
         document.getElementById('world-map-close').addEventListener('click',closeWorldMap);
