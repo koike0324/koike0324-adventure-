@@ -1465,7 +1465,7 @@
         document.body.appendChild(healthHud);
         healthHud.hidden = true;
         healthHud.style.setProperty('display', 'none', 'important');
-        healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:18px!important;right:auto!important;top:auto!important;bottom:58px!important;transform:none!important;width:190px!important;min-width:0!important;padding:5px 8px 6px!important;border-width:1px!important;border-radius:7px!important;pointer-events:none!important;';
+        healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:clamp(150px,13vw,200px)!important;right:auto!important;top:auto!important;bottom:58px!important;transform:none!important;width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important;min-width:0!important;padding:5px 8px 6px!important;border-width:1px!important;border-radius:7px!important;pointer-events:none!important;';
         
         const light = new THREE.HemisphereLight(0xe8e1d1, 0x69634e, 1.65);
         scene.add(light);
