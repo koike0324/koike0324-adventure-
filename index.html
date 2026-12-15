@@ -2563,13 +2563,11 @@
         const npcTradeStock=document.getElementById('npc-trade-stock');
         const npcTradeInventory=document.getElementById('npc-trade-inventory');
         const npcTradeMerchants={
-            'ミナ':{title:'拠点の補給所',description:'補給担当のミナ。探索用の装備や消耗品を扱っている。',items:[
-                {id:'pistol',name:'ピストル',price:0,type:'weapon'},
-                {id:'rifle',name:'ライフル',price:2900,type:'weapon'},
-                {id:'shotgun',name:'ショットガン',price:1800,type:'weapon'},
-                {id:'sniper',name:'スナイパー',price:4200,type:'weapon'},
-                {id:'smoke',name:'スモーク',price:300,type:'utility'},
-                {id:'grenade',name:'グレネード',price:500,type:'utility'}
+            'ミナ':{title:'拠点の弾薬補給所',description:'補給担当のミナ。ここでは弾薬の補充だけを行っている。所持している銃の弾倉を満タンにできる。',items:[
+                {id:'pistol',name:'ピストル弾（1マガジン分）',price:100,type:'ammo'},
+                {id:'rifle',name:'ライフル弾（1マガジン分）',price:200,type:'ammo'},
+                {id:'shotgun',name:'ショットガン弾（1マガジン分）',price:150,type:'ammo'},
+                {id:'sniper',name:'スナイパー弾（1マガジン分）',price:120,type:'ammo'}
             ]},
             'ユイ':{title:'廃墟都市の物資交換所',description:'調査員のユイ。武器の購入と、所持している武器の売却ができる。',items:[
                 {id:'rifle',name:'ライフル',price:2600,type:'weapon'},
@@ -2588,16 +2586,26 @@
             npcTradeInventory.innerHTML='';
             data.items.forEach(item=>{
                 const owned=item.type==='weapon'&&ownedWeapons.has(item.id);
-                const label=item.type==='weapon'?(owned?'所持済み':'購入'):'購入';
+                const ammoItem=item.type==='ammo';
+                const hasWeapon=ammoItem&&ownedWeapons.has(item.id);
+                const alreadyFull=hasWeapon&&(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo;
+                if(ammoItem&&!hasWeapon)return;
+                const label=ammoItem?(alreadyFull?'満タン':'補充'):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
                 const row=document.createElement('div');row.className='npc-trade-item';
                 const info=document.createElement('span');info.textContent=item.name+' — '+item.price+' credits';
-                const button=document.createElement('button');button.type='button';button.textContent=owned?'所持済み':label;
-                button.disabled=owned||credits<item.price;
+                const button=document.createElement('button');button.type='button';button.textContent=label;
+                button.disabled=(ammoItem?alreadyFull:owned)||credits<item.price;
                 button.addEventListener('click',()=>{
-                    if(credits<item.price|| (item.type==='weapon'&&ownedWeapons.has(item.id)))return;
+                    if(credits<item.price||(ammoItem&&(!ownedWeapons.has(item.id)||(ammoByWeapon[item.id]??weapons[item.id].maxAmmo)>=weapons[item.id].maxAmmo))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
                     credits-=item.price;
                     if(item.type==='weapon'){ownedWeapons.add(item.id);ammoByWeapon[item.id]=weapons[item.id].maxAmmo;}
-                    else if(item.id==='smoke')smokeCharges++;
+                    else if(item.type==='ammo'){
+                        ammoByWeapon[item.id]=weapons[item.id].maxAmmo;
+                        if(currentWeapon===item.id){
+                            ammo=weapons[item.id].maxAmmo;
+                            document.getElementById('ammo-display').innerText=ammo+' / '+weapons[item.id].maxAmmo;
+                        }
+                    }else if(item.id==='smoke')smokeCharges++;
                     else if(item.id==='grenade')grenadeCharges++;
                     renderNpcTrade(merchant);
                 });
