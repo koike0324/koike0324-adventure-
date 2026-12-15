@@ -1786,6 +1786,141 @@
             colliders.push({minX:rock[0]-rock[2],maxX:rock[0]+rock[2],minZ:rock[1]-rock[2],maxZ:rock[1]+rock[2],width:rock[2]*2,depth:rock[2]*2,height:rock[4]*2});
         }
 
+        // --- 探索世界の追加ディテール：道・拠点・目印 ---
+        // 主要地点を結ぶ土の道。地面の起伏に合わせて区間ごとに配置する。
+        const worldTrailMat = new THREE.MeshStandardMaterial({color:0x8c8063,roughness:1});
+        const worldRoadMat = new THREE.MeshStandardMaterial({color:0x454947,roughness:1});
+        function addWorldTrail(ax,az,bx,bz,width=4,material=worldTrailMat){
+            const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
+            const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,0.07,length),material);
+            mesh.position.set((ax+bx)/2,(getGroundHeightAt(ax,az)+getGroundHeightAt(bx,bz))/2+0.055,(az+bz)/2);
+            mesh.rotation.y=Math.atan2(dx,dz);
+            mesh.receiveShadow=true;mesh.userData.blocksShots=false;scene.add(mesh);
+        }
+        // 高速道路から集落・森林・西側遺跡へ続く複数の探索ルート
+        addWorldTrail(0,220,0,365,8,worldRoadMat);
+        addWorldTrail(0,220,95,245,5);
+        addWorldTrail(95,245,205,265,4);
+        addWorldTrail(205,265,285,270,4);
+        addWorldTrail(0,215,-105,205,5);
+        addWorldTrail(-105,205,-245,230,4);
+        addWorldTrail(-245,230,-330,250,4);
+        addWorldTrail(70,-135,145,-205,4);
+        addWorldTrail(145,-205,225,-245,3.5);
+        addWorldTrail(225,-245,330,-300,4);
+        addWorldTrail(-95,-155,-205,-225,4);
+        addWorldTrail(-205,-225,-275,-285,4);
+
+        // 高速道路の検問所：小屋、遮断機、照明柱、壊れたフェンス
+        const checkpointMat=new THREE.MeshStandardMaterial({color:0x59605c,roughness:0.95});
+        const checkpointRust=new THREE.MeshStandardMaterial({color:0x80533d,roughness:0.9});
+        addBox(-17,235,9,3.8,7,checkpointMat);
+        addBox(-17,231.2,9.4,0.35,7.4,ruinedDarkMat);
+        addBox(15,236,1.1,1.1,13,checkpointRust);
+        const barrier=new THREE.Mesh(new THREE.BoxGeometry(13,0.28,0.38),checkpointRust);
+        barrier.position.set(8,1.25,236);barrier.rotation.z=-0.12;barrier.castShadow=true;scene.add(barrier);
+        for(const fx of [-27,-22,-12,-7,20,25]){
+            const post=new THREE.Mesh(new THREE.BoxGeometry(0.28,2.1,0.28),checkpointRust);
+            post.position.set(fx,1.05,247);scene.add(post);
+        }
+        const checkpointLamp=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.18,8,7),ruinedDarkMat);
+        checkpointLamp.position.set(-31,4,229);scene.add(checkpointLamp);
+        const checkpointLight=new THREE.Mesh(new THREE.SphereGeometry(0.42,8,8),new THREE.MeshBasicMaterial({color:0xffc56b}));
+        checkpointLight.position.set(-31,7.8,229);scene.add(checkpointLight);
+
+        // 森の奥の通信塔。遠くからでも見つけられる縦長のランドマーク
+        const radioTowerMat=new THREE.MeshStandardMaterial({color:0x59666a,metalness:0.55,roughness:0.72});
+        const radioTowerRust=new THREE.MeshStandardMaterial({color:0x985d3d,metalness:0.35,roughness:0.8});
+        const radioTower=new THREE.Group();
+        const towerBase=new THREE.Mesh(new THREE.BoxGeometry(2.4,1.2,2.4),checkpointMat);
+        towerBase.position.y=0.6;radioTower.add(towerBase);
+        const towerMast=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.32,23,8),radioTowerMat);
+        towerMast.position.y=12;radioTower.add(towerMast);
+        for(let ty=4;ty<=20;ty+=4){
+            const ring=new THREE.Mesh(new THREE.TorusGeometry(ty*0.075,0.09,5,12),radioTowerRust);
+            ring.rotation.x=Math.PI/2;ring.position.y=ty;radioTower.add(ring);
+            const cross=new THREE.Mesh(new THREE.BoxGeometry(4.2,0.12,0.12),radioTowerMat);
+            cross.position.y=ty;radioTower.add(cross);
+        }
+        const antennaTop=new THREE.Mesh(new THREE.ConeGeometry(0.35,2.2,6),radioTowerRust);
+        antennaTop.position.y=24.5;radioTower.add(antennaTop);
+        radioTower.position.set(225,getGroundHeightAt(225,-245),-245);
+        radioTower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+        scene.add(radioTower);
+        colliders.push({minX:223.8,maxX:226.2,minZ:-246.2,maxZ:-243.8,width:2.4,depth:2.4,height:24});
+
+        // 森林の見張り台。階段と展望デッキを設けて地形の目印にする
+        const lookoutX=405,lookoutZ=365,lookoutY=getGroundHeightAt(lookoutX,lookoutZ);
+        const lookoutMat=new THREE.MeshStandardMaterial({color:0x594633,roughness:0.95});
+        const lookoutDeck=new THREE.Mesh(new THREE.BoxGeometry(10,0.55,8),lookoutMat);
+        lookoutDeck.position.set(lookoutX,lookoutY+6,lookoutZ);lookoutDeck.castShadow=true;scene.add(lookoutDeck);
+        for(const lx of [-4.2,4.2])for(const lz of [-3.2,3.2]){
+            const leg=new THREE.Mesh(new THREE.BoxGeometry(0.48,6,0.48),lookoutMat);
+            leg.position.set(lookoutX+lx,lookoutY+3,lookoutZ+lz);leg.castShadow=true;scene.add(leg);
+        }
+        for(let step=0;step<7;step++){
+            const stair=new THREE.Mesh(new THREE.BoxGeometry(2.8,0.22,1.0),lookoutMat);
+            stair.position.set(lookoutX-6,lookoutY+0.5+step*0.78,lookoutZ+4-step*0.75);
+            stair.rotation.x=-0.18;scene.add(stair);
+        }
+        const lookoutFlag=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.3,0.08),checkpointRust);
+        lookoutFlag.position.set(lookoutX,lookoutY+9.2,lookoutZ-3.7);scene.add(lookoutFlag);
+        colliders.push({minX:lookoutX-5.2,maxX:lookoutX+5.2,minZ:lookoutZ-4.2,maxZ:lookoutZ+4.2,width:10.4,depth:8.4,height:7});
+
+        // 西の荒野に採石場跡と崩れた石壁を配置
+        const quarryStoneMat=new THREE.MeshStandardMaterial({color:0x77766e,roughness:1});
+        for(let qi=0;qi<14;qi++){
+            const angle=qi*Math.PI*2/14;
+            const radius=15+(qi%3)*2.5;
+            const qx=-405+Math.cos(angle)*radius,qz=65+Math.sin(angle)*radius;
+            const block=new THREE.Mesh(new THREE.DodecahedronGeometry(1,0),quarryStoneMat);
+            const scale=1.8+(qi%4)*0.55;
+            block.position.set(qx,getGroundHeightAt(qx,qz)+scale*0.42,qz);
+            block.scale.set(scale*1.2,scale*0.72,scale);block.rotation.y=angle;
+            block.castShadow=true;block.receiveShadow=true;scene.add(block);
+        }
+        addBox(-405,65,7,2.8,1.1,checkpointMat);
+        addBox(-414,52,1.0,4.5,8,ruinedDarkMat);
+        addBox(-396,78,1.0,3.4,7,ruinedDarkMat);
+
+        // 荒野・山道に散らばる小岩をInstancedMeshでまとめ、描画負荷を抑える
+        const scatteredRockGeometry=new THREE.DodecahedronGeometry(1,0);
+        const scatteredRockMaterial=new THREE.MeshStandardMaterial({color:0x77766d,roughness:1});
+        const scatteredRocks=new THREE.InstancedMesh(scatteredRockGeometry,scatteredRockMaterial,72);
+        const rockDummy=new THREE.Object3D();
+        let scatteredRockCount=0;
+        for(let i=0;i<72;i++){
+            const x=-470+((i*73)%430),z=-150+((i*97)%330);
+            // 既存の工場・街・キャンプ周辺には重ねない
+            if(Math.hypot(x+300,z+300)<55 || (x>20&&x<175&&z>-165&&z<-20) || Math.hypot(x,z+10)<28)continue;
+            const scale=0.8+(i%5)*0.42;
+            rockDummy.position.set(x,getGroundHeightAt(x,z)+scale*0.38,z);
+            rockDummy.rotation.set((i%4)*0.12,i*0.73,(i%3)*0.08);
+            rockDummy.scale.set(scale*1.3,scale*0.75,scale);
+            rockDummy.updateMatrix();scatteredRocks.setMatrixAt(scatteredRockCount++,rockDummy.matrix);
+        }
+        scatteredRocks.count=scatteredRockCount;
+        scatteredRocks.instanceMatrix.needsUpdate=true;
+        scatteredRocks.castShadow=true;scatteredRocks.receiveShadow=true;scene.add(scatteredRocks);
+
+        // 道沿いの壊れた車両と物資置き場。探索中に見つける小さな景観ポイント
+        for(const [vx,vz,rot] of [[-42,185,0.3],[42,215,-0.5],[112,255,0.2],[270,278,1.1],[350,-330,-0.4],[-275,205,0.7]]){
+            const wreckGroup=new THREE.Group();
+            const shell=new THREE.Mesh(new THREE.BoxGeometry(4.6,1.15,2.25),ruinedDarkMat);
+            shell.position.y=0.72;wreckGroup.add(shell);
+            const cabin=new THREE.Mesh(new THREE.BoxGeometry(2.1,0.9,1.95),checkpointRust);
+            cabin.position.set(-0.35,1.55,0);wreckGroup.add(cabin);
+            const wheelMat=new THREE.MeshStandardMaterial({color:0x202323,roughness:1});
+            for(const wx of [-1.45,1.45])for(const wz of [-1.08,1.08]){
+                const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.22,8),wheelMat);
+                wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.42,wz);wreckGroup.add(wheel);
+            }
+            wreckGroup.position.set(vx,getGroundHeightAt(vx,vz),vz);wreckGroup.rotation.y=rot;
+            wreckGroup.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+            scene.add(wreckGroup);
+            colliders.push({minX:vx-2.6,maxX:vx+2.6,minZ:vz-1.5,maxZ:vz+1.5,width:5.2,depth:3,height:2.2});
+        }
+
         function createDummy(x, z) {
             const dummyGroup = new THREE.Group();
             dummyGroup.position.set(x, 0, z);
@@ -2796,31 +2931,75 @@
         function worldMapX(x){return (x-worldMapBounds.minX)/(worldMapBounds.maxX-worldMapBounds.minX)*worldMapCanvas.width;}
         function worldMapY(z){return (worldMapBounds.maxZ-z)/(worldMapBounds.maxZ-worldMapBounds.minZ)*worldMapCanvas.height;}
         function drawWorldMap(){
-            const ctx=worldMapCtx, w=worldMapCanvas.width, h=worldMapCanvas.height;
+            const ctx=worldMapCtx,w=worldMapCanvas.width,h=worldMapCanvas.height;
             ctx.clearRect(0,0,w,h);
-            ctx.fillStyle='#766f50';ctx.fillRect(0,0,w,h);
-            // 各エリアを大きな地形ブロックとして描画
-            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(155),worldMapY(455),worldMapX(500)-worldMapX(155),worldMapY(155)-worldMapY(455));
-            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(-485),worldMapY(205),worldMapX(-205)-worldMapX(-485),worldMapY(-180)-worldMapY(205));
-            ctx.fillStyle='#405044';ctx.fillRect(worldMapX(220),worldMapY(440),worldMapX(500)-worldMapX(220),worldMapY(160)-worldMapY(440));
-            ctx.fillStyle='#666765';
-            for(const [x,z,rx,rz] of [[-315,-305,112,100],[315,285,105,95],[-340,325,125,112],[325,-325,100,125]]){
-                ctx.beginPath();ctx.ellipse(worldMapX(x),worldMapY(z),rx,rz,0,0,Math.PI*2);ctx.fill();
+            const X=worldMapX,Y=worldMapY;
+            // 地形の基本色とエリア境界
+            ctx.fillStyle='#8b8062';ctx.fillRect(0,0,w,h);
+            ctx.fillStyle='#65734e';ctx.fillRect(X(205),Y(455),X(480)-X(205),Y(160)-Y(455));
+            ctx.fillStyle='#65734e';ctx.fillRect(X(-485),Y(205),X(-205)-X(-485),Y(-180)-Y(205));
+            ctx.fillStyle='#65734e';ctx.fillRect(X(220),Y(440),X(480)-X(220),Y(160)-Y(440));
+            ctx.fillStyle='#6c7650';ctx.fillRect(X(-80),Y(175),X(80)-X(-80),Y(-175)-Y(175));
+            // 荒廃した街と工業地帯
+            ctx.fillStyle='#777875';ctx.fillRect(X(25),Y(-35),X(150)-X(25),Y(-150)-Y(-35));
+            ctx.fillStyle='#5d605e';ctx.fillRect(X(-355),Y(-255),X(-230)-X(-355),Y(-355)-Y(-255));
+            // 山岳地帯の起伏を等高線で表現
+            ctx.strokeStyle='rgba(220,220,205,.42)';ctx.lineWidth=2;
+            for(const [cx,cz,rx,rz] of [[-315,-305,112,100],[315,285,105,95],[-340,325,125,112],[325,-325,100,125]]){
+                for(let k=0;k<4;k++){
+                    ctx.beginPath();ctx.ellipse(X(cx),Y(cz),rx*(1-k*.17),rz*(1-k*.17),0,0,Math.PI*2);ctx.stroke();
+                }
             }
-            // 旧道と広域道路
-            ctx.strokeStyle='#a69a7d';ctx.lineWidth=11;ctx.beginPath();
-            ctx.moveTo(worldMapX(0),worldMapY(-8));ctx.lineTo(worldMapX(38),worldMapY(30));ctx.lineTo(worldMapX(76),worldMapY(68));ctx.stroke();
-            ctx.strokeStyle='#555957';ctx.lineWidth=26;ctx.beginPath();ctx.moveTo(worldMapX(0),worldMapY(225));ctx.lineTo(worldMapX(0),worldMapY(375));ctx.stroke();
-            ctx.strokeStyle='#b7aa8d';ctx.lineWidth=2;ctx.setLineDash([12,10]);ctx.beginPath();ctx.moveTo(worldMapX(0),worldMapY(225));ctx.lineTo(worldMapX(0),worldMapY(375));ctx.stroke();ctx.setLineDash([]);
+            // 森林の樹冠模様
+            ctx.fillStyle='rgba(31,76,45,.72)';
+            for(const [cx,cz,rx,rz] of [[340,-320,125,125],[-345,5,135,175],[345,300,130,135]]){
+                for(let i=0;i<48;i++){
+                    const a=i*2.399,r=Math.sqrt((i*17%48)/48);
+                    const px=cx+Math.cos(a)*rx*r,pz=cz+Math.sin(a)*rz*r;
+                    ctx.beginPath();ctx.arc(X(px),Y(pz),3.2,0,Math.PI*2);ctx.fill();
+                }
+            }
+            // 道路と探索用の小道
+            function path(points,color,width,dash=[]){
+                ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));
+                ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([]);
+            }
+            path([[0,220],[0,365]],'#424847',25);
+            path([[0,220],[95,245],[205,265],[285,270]],'#b7a27b',7);
+            path([[0,215],[-105,205],[-245,230],[-330,250]],'#b7a27b',6);
+            path([[70,-135],[145,-205],[225,-245],[330,-300]],'#b7a27b',5);
+            path([[-95,-155],[-205,-225],[-275,-285]],'#b7a27b',5);
+            path([[0,-8],[38,30],[76,68]],'#d0b58a',8);
+            // 主要地点のシンボル
+            function marker(x,z,color,label){
+                ctx.fillStyle=color;ctx.strokeStyle='#1c2422';ctx.lineWidth=2;
+                ctx.beginPath();ctx.arc(X(x),Y(z),8,0,Math.PI*2);ctx.fill();ctx.stroke();
+                ctx.font='bold 15px sans-serif';ctx.textAlign='left';ctx.lineWidth=3;
+                ctx.strokeStyle='rgba(0,0,0,.8)';ctx.strokeText(label,X(x)+12,Y(z)+5);
+                ctx.fillStyle='#fff';ctx.fillText(label,X(x)+12,Y(z)+5);
+            }
+            marker(0,235,'#e2bd65','高速道路 検問所');
+            marker(225,-245,'#55d6e8','通信塔');
+            marker(405,365,'#d4a66a','森林の見張り台');
+            marker(-405,65,'#b9b5a8','採石場跡');
+            marker(340,280,'#d9c18c','森の集落');
+            marker(64,-83,'#c5c8c5','荒廃した街');
+            marker(-300,-300,'#bc8056','工業廃墟');
             // 地域名
-            ctx.textAlign='center';ctx.font='bold 25px sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
-            for(const [name,x,z] of [['荒廃した街',64,-83],['工業廃墟',-300,-300],['森林地帯',330,-300],['荒野',-300,35],['山岳地帯',-315,-305],['高速道路',0,300],['森林地帯',330,300]]){ctx.fillText(name,worldMapX(x),worldMapY(z));}
-            // 現在地
-            const px=worldMapX(playerPos.x),py=worldMapY(playerPos.z);
-            ctx.fillStyle='#00ff70';ctx.strokeStyle='#ffffff';ctx.lineWidth=5;
+            ctx.textAlign='center';ctx.font='bold 22px sans-serif';ctx.fillStyle='rgba(255,255,255,.9)';
+            for(const [name,x,z] of [['西の荒野',-330,155],['森林地帯',340,-390],['森林地帯',350,190],['山岳地帯',-315,-405],['山岳地帯',315,405],['南の丘陵',-340,325],['中央平原',-5,115]])ctx.fillText(name,X(x),Y(z));
+            // 方位記号と縮尺の目安
+            ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText('N',w-38,38);
+            ctx.beginPath();ctx.moveTo(w-38,48);ctx.lineTo(w-48,70);ctx.lineTo(w-28,70);ctx.closePath();ctx.fill();
+            ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(28,h-34);ctx.lineTo(128,h-34);ctx.stroke();
+            ctx.font='13px sans-serif';ctx.textAlign='left';ctx.fillText('約100 m',30,h-42);
+            // 現在地と向き
+            const px=X(playerPos.x),py=Y(playerPos.z);
+            ctx.fillStyle='#00ff70';ctx.strokeStyle='#fff';ctx.lineWidth=5;
             ctx.beginPath();ctx.arc(px,py,10,0,Math.PI*2);ctx.fill();ctx.stroke();
-            ctx.save();ctx.translate(px,py);ctx.rotate(yaw+Math.PI);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(9,6);ctx.lineTo(0,2);ctx.lineTo(-9,6);ctx.closePath();ctx.fill();ctx.restore();
-            ctx.strokeStyle='rgba(255,255,255,.2)';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);
+            ctx.save();ctx.translate(px,py);ctx.rotate(yaw+Math.PI);ctx.fillStyle='#fff';
+            ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(9,6);ctx.lineTo(0,2);ctx.lineTo(-9,6);ctx.closePath();ctx.fill();ctx.restore();
+            ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);
         }
         function openWorldMap(){drawWorldMap();worldMapOverlay.hidden=false;}
         function closeWorldMap(){worldMapOverlay.hidden=true;}
