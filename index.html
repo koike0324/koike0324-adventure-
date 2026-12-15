@@ -6012,7 +6012,7 @@
             document.getElementById('training-stats').innerHTML = '命中率：0%<br>命中：0 / 0';
             currentWeapon = adventureMode ? 'knife' : 'pistol';
             ownedWeapons = adventureMode ? new Set(['knife']) : new Set(['pistol']);
-            credits = trainingMode ? Infinity : adventureMode ? 0 : 3000;
+            credits = trainingMode ? Infinity : adventureMode ? 1000 : 3000;
             trainingShopOpen = false;
             document.getElementById('pause-training-shop').style.display = 'none';
             Object.keys(weapons).forEach(id => { ammoByWeapon[id] = weapons[id].maxAmmo; });
