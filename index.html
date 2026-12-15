@@ -1301,6 +1301,7 @@
         <div id="crosshair"></div>
         <div id="shotgun-reticle" aria-hidden="true"></div>
         <div id="ammo-display">15 / 15</div>
+        <div id="credit-pickup-notice" style="display:none;position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:2147483000;padding:9px 16px;border:1px solid #ffe08a;border-radius:9px;background:rgba(35,27,8,.92);color:#ffe08a;font-weight:900;pointer-events:none;">+100 credits</div>
         <div id="weapon-display">PISTOL</div>
         <button id="pause-open-button" type="button" aria-label="ポーズメニューを開く">Ⅱ PAUSE</button>
         <button id="backpack-open-button" type="button">🎒 BACKPACK</button>
@@ -2832,7 +2833,7 @@
         const WEAPON_NAMES = { knife: 'ナイフ', pistol: 'ピストル', rifle: 'ライフル', sniper: 'スナイパー', shotgun: 'ショットガン' };
         const WEAPON_PRICES = { pistol: 0, rifle: 2900, shotgun: 1800, sniper: 4200 };
         let ownedWeapons = new Set(['pistol']);
-        let credits = 3000;
+        let credits = 1000;
         let smokeCharges = 0;
         let grenadeCharges = 0;
         const UTILITY_PRICES = { smoke: 300, grenade: 500 };
@@ -2842,6 +2843,53 @@
         const backpackOverlay=document.getElementById('backpack-overlay');
         const backpackItems=document.getElementById('backpack-items');
         const backpackSummary=document.getElementById('backpack-summary');
+        // フィールド各地にランダム配置されるクレジット回収アイテム
+        const creditPickups=[];
+        const creditPickupMaterial=new THREE.MeshStandardMaterial({color:0xffd34e,emissive:0x9b6500,emissiveIntensity:0.85,metalness:0.65,roughness:0.28});
+        const creditPickupCoreMaterial=new THREE.MeshStandardMaterial({color:0xfff2ad,emissive:0xffb300,emissiveIntensity:1.1});
+        const creditPickupGeometry=new THREE.CylinderGeometry(0.48,0.48,0.13,12);
+        const creditCoreGeometry=new THREE.SphereGeometry(0.19,10,8);
+        function createCreditPickups(){
+            if(creditPickups.length)return;
+            // マップ全域を対象にし、建物や壁の中を避けて配置する
+            for(let i=0;i<28;i++){
+                const pos=findOpenPosition(3,160);
+                const group=new THREE.Group();
+                const coin=new THREE.Mesh(creditPickupGeometry,creditPickupMaterial);
+                coin.rotation.x=Math.PI/2;
+                coin.castShadow=true;
+                group.add(coin);
+                const core=new THREE.Mesh(creditCoreGeometry,creditPickupCoreMaterial);
+                core.position.y=0.23;
+                group.add(core);
+                group.position.set(pos.x,0.85,pos.z);
+                group.userData={value:100+Math.floor(Math.random()*4)*50,phase:Math.random()*Math.PI*2};
+                scene.add(group);
+                creditPickups.push(group);
+            }
+        }
+        function updateCreditPickups(delta){
+            for(let i=creditPickups.length-1;i>=0;i--){
+                const pickup=creditPickups[i];
+                pickup.rotation.y+=delta*1.6;
+                pickup.position.y=0.85+Math.sin(performance.now()*0.002+pickup.userData.phase)*0.12;
+                const dx=playerPos.x-pickup.position.x;
+                const dz=playerPos.z-pickup.position.z;
+                if(dx*dx+dz*dz<2.8*2.8){
+                    credits+=pickup.userData.value;
+                    scene.remove(pickup);
+                    creditPickups.splice(i,1);
+                    const notice=document.getElementById('credit-pickup-notice');
+                    if(notice){
+                        notice.textContent='+'+pickup.userData.value+' credits';
+                        notice.style.display='block';
+                        clearTimeout(notice._hideTimer);
+                        notice._hideTimer=setTimeout(()=>{notice.style.display='none';},1400);
+                    }
+                }
+            }
+        }
+
         function renderBackpack(){
             if(!backpackItems)return;
             backpackItems.innerHTML='';
@@ -6004,6 +6052,7 @@
                 });
             }
             gameStarted = true;
+            createCreditPickups();
             document.getElementById('pause-open-button').style.display='block';
             document.getElementById('backpack-open-button').style.display='block';
             document.getElementById('health-hud').hidden = false;
@@ -6038,6 +6087,7 @@
             // タブ復帰時の巨大なdeltaで移動や物理が暴れないよう、フレーム時間を制限
             const delta = Math.min(clock.getDelta(), 0.05);
             const frameScale = delta * 60;
+            if(!roundModeActive) updateCreditPickups(delta);
             if (roundModeActive && !buyPhaseActive && !roundTransition && !matchOver) {
                 roundTimeRemaining = Math.max(0, roundTimeRemaining - delta);
                 roundTimerHudAccumulator += delta;
