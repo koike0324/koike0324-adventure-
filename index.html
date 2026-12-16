@@ -2553,6 +2553,7 @@
         // NPCは配置エリアに合わせた専門の役割を持つ。
         const explorationNPCLines = [
             {name:'ミナ',role:'補給担当',area:'ホープの拠点',x:7,z:-5,color:0x4b7890,lines:['私は拠点の補給担当。探索に出る人の食料や道具を管理しているよ。','遠出する前に装備と持ち物を確認してね。','拠点に戻ったら、見つけた物資のことを教えて。']},
+            {name:'ガロ',role:'戦闘イベント受付',area:'ホープの拠点',x:-3,z:-5,color:0xb45b43,lines:['平原の巡回イベントに参加するかい？','準備ができたら話しかけてくれ。']},
             {name:'レン',role:'平原の斥候',area:'平原',x:-42,z:112,color:0x9b7548,lines:['平原の斥候をしているレンだ。道や見通しのいい場所を調べている。','古い道路沿いは遠くまで見渡せるけど、身を隠せる場所は少ないよ。','平原を横切るなら、目印になる岩や道路を見失わないように。']},
             {name:'ユイ',role:'廃墟の物資調査員',area:'廃墟都市',x:83,z:-68,color:0x8a668e,lines:['私は廃墟都市の物資調査員。使えそうな建物や物資を探しているの。','建物の中や路地には、まだ調べられる場所が残っているかもしれない。','崩れた建物には近づきすぎないで。安全な道を選んでね。']},
             {name:'ダン',role:'森林レンジャー',area:'森林集落',x:330,z:270,color:0x66845b,lines:['森の見回りをしているレンジャーのダンだよ。','森では道を見失いやすいから、来た方向と目印を覚えておくといい。','集落の周辺で異常がないか確認しているんだ。']},
@@ -2587,6 +2588,27 @@
         explorationNPCLines.forEach(createExplorationNPC);
         let activeExplorationNPC=null;
         let explorationNPCChatIndex={};
+        let battleEventState='idle';
+        let battleEventReward=500;
+        function startBattleEvent(){
+            if(battleEventState==='active'){
+                const remaining=dummies.filter(d=>d.isBattleEventEnemy&&d.isAlive).length;
+                showRoleSkillNotice('ガロ「平原の敵は残り '+remaining+' 人だ。全員を倒してくれ！」');
+                return;
+            }
+            battleEventState='active';
+            const spawnPoints=[[-48,112],[-40,120],[-34,110]];
+            spawnPoints.forEach((pos,index)=>{
+                const enemy=createDummy(pos[0],pos[1]);
+                enemy.aiSlot=160+index; configureCpuLoadout(enemy);
+                enemy.maxHealth=55; enemy.health=55; enemy.area='plains';
+                enemy.spawnCenter={x:pos[0],z:pos[1]}; enemy.isAlive=true; enemy.respawnTimer=Infinity;
+                enemy.attackTimer=2.5+index*0.6; enemy.isBattleEventEnemy=true;
+                enemy.group.visible=true; enemy.group.traverse(obj=>{if(obj.isMesh&&obj.material&&obj.material.color)obj.material.color.setHex(0x9a5545);});
+                dummies.push(enemy);
+            });
+            showRoleSkillNotice('ガロ「平原の巡回イベント開始だ！平原にいる敵3人を倒してくれ！」');
+        }
 
         const npcTradeOverlay=document.getElementById('npc-trade-overlay');
         const npcTradeTitle=document.getElementById('npc-trade-title');
@@ -2752,6 +2774,7 @@
             if (!target) return;
             if(target.type==='exploration-npc'){
                 const data=target.npc.userData.explorationNPC;
+                if(data.name==='ガロ'){startBattleEvent();return;}
                 if(openNpcTrade(data.name))return;
                 const index=explorationNPCChatIndex[data.name]||0;
                 showRoleSkillNotice(data.name+'（'+data.role+'／'+data.area+'）「'+data.lines[index%data.lines.length]+'」');
@@ -6025,7 +6048,7 @@
             applyControlMode();
             respawnPlayer(true);
             // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
-            dummies.forEach(dummy => { dummy.group.visible = !explorationMode && !trainingMode && !onlineBattleActive; });
+            dummies.forEach(dummy => { dummy.group.visible = (!explorationMode || !!dummy.isBattleEventEnemy) && !trainingMode && !onlineBattleActive; });
             if (!trainingMode && !onlineBattleActive && !adventureMode) startRoundMatch();
             else {
                 roundModeActive=false;
@@ -6369,6 +6392,10 @@
                 const npcTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=npcTarget?'block':'none';
                 if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'（'+npcTarget.npc.userData.explorationNPC.role+'）';
+                if(battleEventState==='active'&&!dummies.some(d=>d.isBattleEventEnemy&&d.isAlive)){
+                    battleEventState='complete'; credits+=battleEventReward;
+                    showRoleSkillNotice('戦闘イベントクリア！報酬 '+battleEventReward+' クレジットを獲得した。ガロに話しかけると再挑戦できるよ。');
+                }
                 explorationNPCs.forEach((npc,i)=>{npc.visible=true;npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
             }
             nearbyHealingStation = null;
