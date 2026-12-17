@@ -307,6 +307,9 @@
         body.training-mode #training-stats { display:block; }
         body.training-mode #dummy-retaliation-toggle { opacity:.55; pointer-events:none; }
         #weapon-display { position: absolute; top: 60px; left: 20px; font-size: 16px; font-weight: bold; color: #000; text-shadow: 1px 1px 2px rgba(255,255,255,0.8); }
+        #battle-mission-hud{display:none;position:fixed;top:66px;left:20px;z-index:2147482999;width:min(210px,calc(100vw - 40px));box-sizing:border-box;padding:7px 10px;border:1px solid rgba(255,220,125,.75);border-radius:7px;background:rgba(12,20,25,.88);color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none;font-size:11px;line-height:1.35}
+        #battle-mission-hud-name{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        #battle-mission-hud-progress{margin-top:3px;color:#ffe28a;font-weight:800;font-variant-numeric:tabular-nums}
         #pause-open-button {
             position:fixed !important; top:104px !important; left:20px !important;
             z-index:2147483000 !important; display:none; visibility:visible !important;
@@ -1357,6 +1360,7 @@
         <div id="ammo-display">15 / 15</div>
         <div id="credit-pickup-notice" style="display:none;position:fixed;top:22%;left:50%;transform:translateX(-50%);z-index:2147483000;padding:9px 16px;border:1px solid #ffe08a;border-radius:9px;background:rgba(35,27,8,.92);color:#ffe08a;font-weight:900;pointer-events:none;">+100 credits</div>
         <div id="weapon-display">PISTOL</div>
+        <div id="battle-mission-hud" aria-live="polite"><div id="battle-mission-hud-name">ミッション</div><div id="battle-mission-hud-progress">撃破 0 / 0 人</div></div>
         <button id="pause-open-button" type="button" aria-label="ポーズメニューを開く">Ⅱ PAUSE</button>
         <button id="backpack-open-button" type="button">🎒 BACKPACK</button>
         <button id="ads-button" type="button" aria-pressed="false">AIM: OFF</button>
@@ -2635,6 +2639,7 @@
         let activeExplorationNPC=null;
         let explorationNPCChatIndex={};
         let battleEventState='idle';
+        let activeBattleMission=null;
         let battleEventReward=500;
         let selectedBattleMission='patrol';
         const battleMissions=[
@@ -2665,6 +2670,7 @@
         }
         function deployBattleMissionEnemies(mission){
             battleEventReward=mission.reward;
+            activeBattleMission=mission;
             battleEventState='active';
             mission.points.forEach((pos,index)=>{
                 const enemy=createDummy(pos[0],pos[1]);
@@ -2680,6 +2686,7 @@
         function returnFromBattleEvent(){
             if(battleEventState!=='active')return;
             battleEventState='returning';
+            activeBattleMission=null;
             credits+=battleEventReward;
             // ミッション敵を片付け、クリア画面を表示してから拠点へ戻る。
             const missionEnemies=dummies.filter(dummy=>dummy.isBattleEventEnemy);
@@ -6541,6 +6548,17 @@
                 adventureGuideGroup.visible = false;
             }
             if(!explorationMode) explorationNPCs.forEach(npc=>npc.visible=false);
+            const missionHud=document.getElementById('battle-mission-hud');
+            if(missionHud){
+                const missionActive=explorationMode&&battleEventState==='active'&&activeBattleMission;
+                missionHud.style.display=missionActive?'block':'none';
+                if(missionActive){
+                    const alive=dummies.filter(d=>d.isBattleEventEnemy&&d.isAlive).length;
+                    const defeated=Math.max(0,activeBattleMission.count-alive);
+                    document.getElementById('battle-mission-hud-name').textContent=activeBattleMission.name;
+                    document.getElementById('battle-mission-hud-progress').textContent='撃破 '+defeated+' / '+activeBattleMission.count+' 人';
+                }
+            }
             if(explorationMode){
                 adventureHud.style.display='none';
                 adventureTutorial.style.display='none';
