@@ -2728,6 +2728,12 @@
                 velocityY=0; horizontalVelocity.set(0,0,0); moveF=0; moveR=0;
                 isGrounded=true; crouchInputHeld=false; slideTimer=0;
                 clearInputState();
+                // 任務開始時は最初の敵の方向を向く。到着直後に敵を見失わないようにする。
+                const firstEnemyPoint=mission.points[0];
+                const faceX=firstEnemyPoint[0]-mission.playerStart.x;
+                const faceZ=firstEnemyPoint[1]-mission.playerStart.z;
+                yaw=Math.atan2(-faceX,-faceZ);
+                pitch=-0.18;
                 updateCameraView();
                 if(loading)loading.style.display='none';
                 isPaused=false;
@@ -4119,7 +4125,8 @@
                 const offset=center.clone().sub(origin);
                 const distance=offset.length();
                 const forward=offset.normalize().dot(direction);
-                if(distance<=4.6 && forward>=0.72 && Math.abs(center.y-origin.y)<=2.8) candidates.push({type:'dummy',target:dummy,distance});
+                // ナイフの届く距離と横方向の判定幅を広げ、少し狙いがずれても当たりやすくする。
+                if(distance<=6.5 && forward>=0.45 && Math.abs(center.y-origin.y)<=3.2) candidates.push({type:'dummy',target:dummy,distance});
             }
             for(const [id,avatar] of remoteAvatars){
                 if(!avatar.visible) continue;
@@ -4129,7 +4136,7 @@
                 const offset=center.clone().sub(origin);
                 const distance=offset.length();
                 const forward=offset.normalize().dot(direction);
-                if(distance<=4.6 && forward>=0.72 && Math.abs(center.y-origin.y)<=2.8) candidates.push({type:'remote',target:id,distance});
+                if(distance<=6.5 && forward>=0.45 && Math.abs(center.y-origin.y)<=3.2) candidates.push({type:'remote',target:id,distance});
             }
             candidates.sort((a,b)=>a.distance-b.distance);
             const hit=candidates[0];
