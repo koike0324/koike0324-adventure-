@@ -6628,7 +6628,7 @@
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             const crouchingNow = crouchInputHeld || slideTimer > 0;
-            const wantsSprint = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
+            const wantsSprint = !isDrivingOffroad && (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
             const sprintingNow = wantsSprint && stamina > 0.5;
             const vehicleBoosting=isDrivingOffroad&&(sprintInputHeld||keys['shift'])&&vehicleFuel>0;
             const vehicleMoving=isDrivingOffroad&&Math.hypot(moveF,moveR)>0.05&&vehicleFuel>0;
