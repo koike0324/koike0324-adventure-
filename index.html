@@ -2670,6 +2670,44 @@
             });
             showRoleSkillNotice('ガロ「'+mission.name+'を開始する！敵 '+mission.count+' 人を倒してくれ！」');
         }
+        function returnFromBattleEvent(){
+            if(battleEventState!=='active')return;
+            battleEventState='returning';
+            credits+=battleEventReward;
+            // ミッション敵を片付け、拠点へ戻るまでNPCを非表示にする。
+            const missionEnemies=dummies.filter(dummy=>dummy.isBattleEventEnemy);
+            missionEnemies.forEach(enemy=>{scene.remove(enemy.group);});
+            for(let i=dummies.length-1;i>=0;i--){
+                if(dummies[i].isBattleEventEnemy)dummies.splice(i,1);
+            }
+            isPaused=true;
+            clearInputState();
+            if(document.pointerLockElement)document.exitPointerLock();
+            const loading=document.getElementById('battle-travel-loading');
+            const loadingTitle=document.getElementById('battle-travel-title');
+            const loadingArea=document.getElementById('battle-travel-area');
+            if(loadingTitle)loadingTitle.textContent='ホープの拠点へ帰還中';
+            if(loadingArea)loadingArea.textContent='ガロのいる拠点に戻っています…';
+            if(loading)loading.style.display='flex';
+            explorationNPCs.forEach(npc=>{npc.visible=false;});
+            adventureInteractButton.style.display='none';
+            window.setTimeout(()=>{
+                const returnX=-3,returnZ=-10;
+                playerEyeHeight=STANDING_EYE_HEIGHT;
+                playerPos.set(returnX,getGroundHeightAt(returnX,returnZ)+STANDING_EYE_HEIGHT,returnZ);
+                velocityY=0;horizontalVelocity.set(0,0,0);moveF=0;moveR=0;
+                isGrounded=true;crouchInputHeld=false;slideTimer=0;
+                clearInputState();
+                updateCameraView();
+                battleEventState='complete';
+                if(loading)loading.style.display='none';
+                isPaused=false;
+                showRoleSkillNotice('戦闘ミッション達成！報酬 '+battleEventReward+' クレジットを獲得した。ガロの前に戻ってきたよ。');
+                if(selectedControlMode==='pc'&&document.body.requestPointerLock){
+                    renderer.domElement.focus?.();document.body.requestPointerLock();
+                }
+            },1800);
+        }
         function startBattleEvent(missionId=selectedBattleMission){
             if(battleEventState==='active')return;
             const mission=battleMissions.find(m=>m.id===missionId)||battleMissions[0];
@@ -2814,7 +2852,7 @@
 
         function getAdventureInteractionTarget() {
             // 戦闘ミッション中はNPCとの会話・操作を無効にする。
-            if (explorationMode && battleEventState === 'active') return null;
+            if (explorationMode && (battleEventState === 'active' || battleEventState === 'returning')) return null;
             if (explorationMode) {
                 let nearest=null,nearestDistance=7;
                 for(const npc of explorationNPCs){
@@ -6488,10 +6526,9 @@
                 adventureInteractButton.style.display=npcTarget?'block':'none';
                 if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'（'+npcTarget.npc.userData.explorationNPC.role+'）';
                 if(battleEventState==='active'&&!dummies.some(d=>d.isBattleEventEnemy&&d.isAlive)){
-                    battleEventState='complete'; credits+=battleEventReward;
-                    showRoleSkillNotice('戦闘イベントクリア！報酬 '+battleEventReward+' クレジットを獲得した。ガロに話しかけると再挑戦できるよ。');
+                    returnFromBattleEvent();
                 }
-                explorationNPCs.forEach((npc,i)=>{npc.visible=battleEventState!=='active';if(npc.visible)npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
+                explorationNPCs.forEach((npc,i)=>{npc.visible=battleEventState!=='active'&&battleEventState!=='returning';if(npc.visible)npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
             }
             nearbyHealingStation = null;
             let closestStationDistance = Infinity;
