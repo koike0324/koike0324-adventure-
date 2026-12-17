@@ -354,6 +354,11 @@
             width:100%; padding:12px; border:0; border-radius:9px;
             background:#23864b; color:#fff; font-size:16px; font-weight:800;
         }
+        .save-slot-row{display:grid;grid-template-columns:1fr 62px 62px;align-items:center;gap:6px;font-size:13px}
+        .save-slot-row button{padding:8px 5px;border:0;border-radius:6px;background:#2876a8;color:#fff;font-weight:800;cursor:pointer}
+        .save-slot-row button[data-save]{background:#23864b}
+        .save-slot-row button:disabled{opacity:.45;cursor:not-allowed}
+        #pause-panel{max-height:90vh;overflow-y:auto}
         #pause-training-shop {
             display:block; width:100%; margin-top:10px; padding:12px;
             box-sizing:border-box; border:0; border-radius:9px;
@@ -1270,6 +1275,15 @@
         <div id="pause-panel">
             <h2 id="pause-title">PAUSED</h2>
             <p id="pause-message" aria-live="polite"></p>
+            <section id="save-load-panel" aria-label="セーブとロード" style="margin:12px 0;padding:12px;border:1px solid #526579;border-radius:10px;background:rgba(25,39,55,.8);text-align:left">
+                <h3 style="margin:0 0 8px;text-align:center;color:#ffe08a">SAVE / LOAD</h3>
+                <div id="save-slot-list" style="display:grid;gap:8px">
+                    <div class="save-slot-row" data-slot="1"><span>スロット1</span><button type="button" data-save="1">保存</button><button type="button" data-load="1">読込</button></div>
+                    <div class="save-slot-row" data-slot="2"><span>スロット2</span><button type="button" data-save="2">保存</button><button type="button" data-load="2">読込</button></div>
+                    <div class="save-slot-row" data-slot="3"><span>スロット3</span><button type="button" data-save="3">保存</button><button type="button" data-load="3">読込</button></div>
+                </div>
+                <p id="save-load-status" aria-live="polite" style="margin:8px 0 0;font-size:12px;color:#c9d8e8;text-align:center">冒険中に保存・読込できます</p>
+            </section>
             <button id="pause-resume" type="button">ゲームに戻る</button>
             <button id="pause-training-shop" type="button" style="display:none;">購入メニュー</button>
             <button id="pause-to-title" type="button">スタート画面に戻る</button>
@@ -6323,6 +6337,90 @@
                 document.body.requestPointerLock();
             }
         });
+
+        // 3つの独立したセーブスロット。ブラウザ内に保存され、同じ端末・ブラウザで読み込める。
+        const SAVE_SLOT_PREFIX='ashen-world-save-slot-';
+        const saveLoadStatus=document.getElementById('save-load-status');
+        function refreshSaveSlotLabels(){
+            for(let slot=1;slot<=3;slot++){
+                const row=document.querySelector('.save-slot-row[data-slot="'+slot+'"]');
+                const loadButton=row?.querySelector('[data-load]');
+                if(!loadButton) continue;
+                try{loadButton.disabled=!localStorage.getItem(SAVE_SLOT_PREFIX+slot);}
+                catch(error){loadButton.disabled=true;}
+            }
+        }
+        function createSaveData(){
+            return {
+                version:1, savedAt:new Date().toISOString(),
+                player:{x:playerPos.x,y:playerPos.y,z:playerPos.z,yaw,pitch,hp:playerHP},
+                credits, ownedWeapons:[...ownedWeapons], currentWeapon, ammo,
+                ammoByWeapon:{...ammoByWeapon}, reserveAmmoByWeapon:{...reserveAmmoByWeapon},
+                smokeCharges,grenadeCharges,
+                chapterOneStage,chapterTwoStage,adventureQuestState,chapterOnePartsCollected,
+                chapterOnePartsVisible:chapterOneParts.map(part=>part.visible),
+                chapterOneSniperPickedUp,chapterOneSniperVisible:!!chapterOneSniperPickup?.visible,
+                adventureBeaconCount,
+                beaconVisibility:adventureBeaconMeshes.map(beacon=>!!beacon.visible),
+                creditPickups:creditPickups.map(p=>({x:p.position.x,y:p.userData.baseY??p.position.y,z:p.position.z,value:p.userData.value,phase:p.userData.phase}))
+            };
+        }
+        function saveGameSlot(slot){
+            if(!gameStarted||!adventureMode){saveLoadStatus.textContent='冒険モード中に保存してください';return;}
+            try{
+                localStorage.setItem(SAVE_SLOT_PREFIX+slot,JSON.stringify(createSaveData()));
+                saveLoadStatus.textContent='スロット'+slot+'に保存しました';
+                refreshSaveSlotLabels();
+            }catch(error){saveLoadStatus.textContent='保存できません。ブラウザの保存容量を確認してください';}
+        }
+        function loadGameSlot(slot){
+            if(!gameStarted||!adventureMode){saveLoadStatus.textContent='冒険モードを開始してから読み込んでください';return;}
+            let data;
+            try{const raw=localStorage.getItem(SAVE_SLOT_PREFIX+slot);if(!raw){saveLoadStatus.textContent='このスロットにはデータがありません';return;}data=JSON.parse(raw);}
+            catch(error){saveLoadStatus.textContent='セーブデータを読み込めませんでした';return;}
+            if(data.version!==1||!data.player||!Number.isFinite(data.player.x)||!Number.isFinite(data.player.z)){saveLoadStatus.textContent='セーブデータの形式が正しくありません';return;}
+            playerPos.set(data.player.x,Number.isFinite(data.player.y)?data.player.y:getGroundHeightAt(data.player.x,data.player.z)+STANDING_EYE_HEIGHT,data.player.z);
+            yaw=Number.isFinite(data.player.yaw)?data.player.yaw:yaw;
+            pitch=Number.isFinite(data.player.pitch)?data.player.pitch:pitch;
+            playerHP=Math.max(1,Math.min(MAX_PLAYER_HP,Number(data.player.hp)||MAX_PLAYER_HP));
+            credits=Math.max(0,Number(data.credits)||0);
+            ownedWeapons=new Set(Array.isArray(data.ownedWeapons)?data.ownedWeapons.filter(id=>WEAPON_NAMES[id]):['pistol']);
+            if(!ownedWeapons.has('pistol'))ownedWeapons.add('pistol');
+            currentWeapon=ownedWeapons.has(data.currentWeapon)?data.currentWeapon:'pistol';
+            Object.assign(ammoByWeapon,data.ammoByWeapon||{});
+            Object.assign(reserveAmmoByWeapon,data.reserveAmmoByWeapon||{});
+            ammo=Math.max(0,Number(data.ammo)||0);
+            smokeCharges=Math.max(0,Number(data.smokeCharges)||0);
+            grenadeCharges=Math.max(0,Number(data.grenadeCharges)||0);
+            chapterOneStage=data.chapterOneStage||'not-started';
+            chapterTwoStage=data.chapterTwoStage||'locked';
+            adventureQuestState=data.adventureQuestState||'not-started';
+            chapterOnePartsCollected=Math.max(0,Math.min(3,Number(data.chapterOnePartsCollected)||0));
+            if(Array.isArray(data.chapterOnePartsVisible))chapterOneParts.forEach((part,i)=>{part.visible=!!data.chapterOnePartsVisible[i];});
+            chapterOneSniperPickedUp=!!data.chapterOneSniperPickedUp;
+            if(chapterOneSniperPickup)chapterOneSniperPickup.visible=!!data.chapterOneSniperVisible;
+            adventureBeaconCount=Math.max(0,Math.min(3,Number(data.adventureBeaconCount)||0));
+            if(Array.isArray(data.beaconVisibility))adventureBeaconMeshes.forEach((beacon,i)=>{beacon.visible=!!data.beaconVisibility[i];if(beacon.userData.ring)beacon.userData.ring.visible=beacon.visible;});
+            creditPickups.forEach(p=>scene.remove(p));creditPickups.length=0;
+            if(Array.isArray(data.creditPickups))data.creditPickups.forEach(saved=>{
+                if(!Number.isFinite(saved.x)||!Number.isFinite(saved.z)||!Number.isFinite(saved.value))return;
+                const group=new THREE.Group();
+                const coin=new THREE.Mesh(creditPickupGeometry,creditPickupMaterial);coin.rotation.x=Math.PI/2;coin.castShadow=true;group.add(coin);
+                const core=new THREE.Mesh(creditCoreGeometry,creditPickupCoreMaterial);core.position.y=.23;group.add(core);
+                group.position.set(saved.x,saved.y,saved.z);
+                group.userData={value:saved.value,phase:Number(saved.phase)||0,baseY:saved.y};
+                scene.add(group);creditPickups.push(group);
+            });
+            equipWeapon(currentWeapon);
+            ammo=data.ammo;
+            updatePlayerHealthUI();
+            updateAdventureObjective();
+            updateCameraView();
+            saveLoadStatus.textContent='スロット'+slot+'を読み込みました';
+        }
+        document.querySelectorAll('[data-save]').forEach(button=>button.addEventListener('click',()=>saveGameSlot(Number(button.dataset.save))));
+        document.querySelectorAll('[data-load]').forEach(button=>button.addEventListener('click',()=>loadGameSlot(Number(button.dataset.load))));
+        refreshSaveSlotLabels();
 
         function updateCameraView(){
             camera.position.copy(playerPos);
