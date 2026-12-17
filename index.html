@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>灰の大地 - オープンワールド探索</title>
+    <title>灰の大地 - オープンワールドサバイバル</title>
     <style>
         html, body {
             width: 100%; height: 100%; margin: 0; overflow: hidden;
@@ -1176,8 +1176,8 @@
 
     <div id="start-screen">
         <div id="start-panel">
-            <h1 id="start-title">FPS ARENA</h1>
-            <p id="start-subtitle">TACTICAL COMBAT</p>
+            <h1 id="start-title">灰の大地</h1>
+            <p id="start-subtitle">OPEN WORLD SURVIVAL</p>
             <p id="start-description">広大な世界を自由に探索しよう。スナイパーライフルを使って、遺跡や遠くの仕掛けを調べよう。</p>
             <h2 id="mode-title">OPEN WORLD ADVENTURE</h2>
             <div id="mode-options" role="group" aria-label="ゲームモード">
@@ -1934,11 +1934,26 @@
         const worldTrailMat = new THREE.MeshStandardMaterial({color:0x8c8063,roughness:1});
         const worldRoadMat = new THREE.MeshStandardMaterial({color:0x454947,roughness:1});
         function addWorldTrail(ax,az,bx,bz,width=4,material=worldTrailMat){
-            const dx=bx-ax,dz=bz-az,length=Math.hypot(dx,dz);
-            const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,0.07,length),material);
-            mesh.position.set((ax+bx)/2,(getGroundHeightAt(ax,az)+getGroundHeightAt(bx,bz))/2+0.055,(az+bz)/2);
-            mesh.rotation.y=Math.atan2(dx,dz);
-            mesh.receiveShadow=true;mesh.userData.blocksShots=false;scene.add(mesh);
+            // 起伏のある地形に合わせて道路を短い区間に分割し、各区間を地面に沿わせる。
+            const dx=bx-ax,dz=bz-az;
+            const length=Math.hypot(dx,dz);
+            const segments=Math.max(1,Math.ceil(length/6));
+            for(let i=0;i<segments;i++){
+                const t0=i/segments,t1=(i+1)/segments,tm=(t0+t1)/2;
+                const x0=ax+dx*t0,z0=az+dz*t0;
+                const x1=ax+dx*t1,z1=az+dz*t1;
+                const y0=getGroundHeightAt(x0,z0)+0.045;
+                const y1=getGroundHeightAt(x1,z1)+0.045;
+                const start=new THREE.Vector3(x0,y0,z0);
+                const end=new THREE.Vector3(x1,y1,z1);
+                const direction=end.clone().sub(start);
+                const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,0.07,direction.length()+0.18),material);
+                mesh.position.copy(start).add(end).multiplyScalar(0.5);
+                mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),direction.normalize());
+                mesh.receiveShadow=true;
+                mesh.userData.blocksShots=false;
+                scene.add(mesh);
+            }
         }
         // 高速道路から集落・森林・西側遺跡へ続く複数の探索ルート
         addWorldTrail(0,220,0,365,8,worldRoadMat);
