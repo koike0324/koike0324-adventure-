@@ -459,11 +459,14 @@
         }
 
         #stamina-hud { position:fixed; left:18px; bottom:18px; z-index:100; width:190px; color:#fff; font:700 13px sans-serif; text-shadow:0 1px 3px #000; pointer-events:none; }
-        #vehicle-fuel-hud { position:fixed; left:18px; top:190px; z-index:2147483646; display:none; width:190px; box-sizing:border-box; padding:9px 11px; border:2px solid rgba(255,225,150,.9); border-radius:10px; background:rgba(8,14,18,.9); color:#fff; font:800 13px sans-serif; text-shadow:0 1px 3px #000; box-shadow:0 3px 12px rgba(0,0,0,.55); pointer-events:none; }
+        #vehicle-fuel-hud { position:fixed; left:18px; top:190px; z-index:2147483646; display:none; width:190px; box-sizing:border-box; padding:9px 11px; border:2px solid rgba(255,225,150,.9); border-radius:10px; background:rgba(8,14,18,.96); color:#fff; font:800 13px sans-serif; text-shadow:0 1px 3px #000; box-shadow:0 3px 12px rgba(0,0,0,.55); pointer-events:none; }
         #vehicle-fuel-row { display:flex; justify-content:space-between; gap:8px; margin-bottom:6px; }
         #vehicle-fuel-bar-bg { height:11px; overflow:hidden; border:1px solid rgba(255,255,255,.65); border-radius:8px; background:rgba(0,0,0,.75); }
         #vehicle-fuel-bar-fill { width:100%; height:100%; background:linear-gradient(90deg,#27c76f,#b5e85a); transition:width .15s linear; }
         @media(max-width:600px) { #vehicle-fuel-hud { top:190px; left:14px; width:174px; padding:8px 9px; font-size:12px; } }
+        body.vehicle-driving #fire-button, body.vehicle-driving #jump-button, body.vehicle-driving #crouch-button, body.vehicle-driving #weapon-swap-button, body.vehicle-driving #reload-button { display:none !important; }
+        body.vehicle-driving #sprint-button { display:flex !important; right:28px; bottom:132px; width:88px; height:88px; font-size:15px; background:rgba(225,145,30,.9); border:2px solid rgba(255,235,170,.95); }
+        body.vehicle-driving #adventure-interact { left:auto; right:28px; bottom:24px; transform:none; min-width:112px; text-align:center; background:rgba(35,85,55,.97); border-color:#9dffc0; }
         #stamina-bar-bg { height:10px; margin-top:5px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.7); border-radius:8px; overflow:hidden; }
         #stamina-bar-fill { width:100%; height:100%; background:linear-gradient(90deg,#38d878,#a4f36b); }
         #controls-guide {
@@ -2740,7 +2743,7 @@
             vehicleFuelValue.textContent=Math.floor(fuel)+' / '+MAX_VEHICLE_FUEL;
             vehicleFuelBar.style.width=fuel+'%';
             vehicleFuelBar.style.background=fuel>35?'linear-gradient(90deg,#27c76f,#b5e85a)':fuel>15?'linear-gradient(90deg,#e6a323,#ffe16a)':'linear-gradient(90deg,#df3e35,#ff8a55)';
-            vehicleFuelHud.style.display=(gameStarted&&adventureMode)?'block':'none';
+            vehicleFuelHud.style.display=(gameStarted&&adventureMode&&isDrivingOffroad)?'block':'none';
         }
         function createOffroadVehicle(){
             const g=new THREE.Group();
@@ -3060,9 +3063,9 @@
             const target=getAdventureInteractionTarget();
             if (!target) return;
             if(target.type==='offroad-vehicle'){
-                if(isDrivingOffroad){isDrivingOffroad=false;playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車から降りました。燃料 '+Math.floor(vehicleFuel)+' / '+MAX_VEHICLE_FUEL);}
+                if(isDrivingOffroad){isDrivingOffroad=false;document.body.classList.remove('vehicle-driving');playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車から降りました。燃料 '+Math.floor(vehicleFuel)+' / '+MAX_VEHICLE_FUEL);}
                 else if(vehicleFuel<=0)showRoleSkillNotice('燃料がありません。廃工場のバルから燃料を購入してください。');
-                else {isDrivingOffroad=true;playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車に乗りました。WASD／スティックで運転、Fで降車。燃料 '+Math.floor(vehicleFuel));}
+                else {isDrivingOffroad=true;document.body.classList.add('vehicle-driving');playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車に乗りました。WASD／スティックで運転、Fで降車。燃料 '+Math.floor(vehicleFuel));}
                 return;
             }
             if(target.type==='exploration-npc'){
@@ -3887,22 +3890,22 @@
 
         window.addEventListener('keydown', e => {
             keys[e.key.toLowerCase()] = true;
-            if ((e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
+            if ((e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat && !isDrivingOffroad) {
                 e.preventDefault();
                 beginCrouchInput();
             }
             if (e.key === ' ') {
                 e.preventDefault();
-                if (isGrounded) {
+                if (!isDrivingOffroad && isGrounded) {
                     velocityY = 0.36;
                     isGrounded = false;
                 }
             }
-            if (e.key.toLowerCase() === 'r') {
+            if (e.key.toLowerCase() === 'r' && !isDrivingOffroad) {
                 e.preventDefault();
                 startReload();
             }
-            if (e.key.toLowerCase() === 'e') {
+            if (e.key.toLowerCase() === 'e' && !isDrivingOffroad) {
                 e.preventDefault();
                 swapWeapon();
             }
@@ -4577,7 +4580,7 @@
         jumpButton.addEventListener('pointerdown', e => {
             e.preventDefault();
             try { jumpButton.setPointerCapture(e.pointerId); } catch (_) {}
-            if (isGrounded) {
+            if (!isDrivingOffroad && isGrounded) {
                 velocityY = 0.36;
                 isGrounded = false;
             }
@@ -6532,6 +6535,7 @@
 
         function updateCameraView(){
             camera.position.copy(playerPos);
+            if(isDrivingOffroad){camera.position.x-=Math.sin(yaw)*1.35;camera.position.z-=Math.cos(yaw)*1.35;camera.position.y+=0.28;}
             camera.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
         }
 
@@ -6626,9 +6630,10 @@
             const crouchingNow = crouchInputHeld || slideTimer > 0;
             const wantsSprint = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
             const sprintingNow = wantsSprint && stamina > 0.5;
+            const vehicleBoosting=isDrivingOffroad&&(sprintInputHeld||keys['shift'])&&vehicleFuel>0;
             const vehicleMoving=isDrivingOffroad&&Math.hypot(moveF,moveR)>0.05&&vehicleFuel>0;
-            const desiredSpeed = isDrivingOffroad ? (vehicleFuel>0?0.34:0) : MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
-            if(isDrivingOffroad&&vehicleMoving)vehicleFuel=Math.max(0,vehicleFuel-delta*1.8);
+            const desiredSpeed = isDrivingOffroad ? (vehicleFuel>0?(vehicleBoosting?0.58:0.34):0) : MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
+            if(isDrivingOffroad&&vehicleMoving)vehicleFuel=Math.max(0,vehicleFuel-delta*(vehicleBoosting?3.2:1.8));
             if (sprintingNow) stamina = Math.max(0, stamina - SPRINT_STAMINA_RATE * delta);
             else stamina = Math.min(MAX_STAMINA, stamina + 17 * delta);
             updateStaminaUI();
@@ -6665,7 +6670,7 @@
             );
             playerPos.x = resolvedPlayer.x;
             playerPos.z = resolvedPlayer.z;
-            if(isDrivingOffroad){offroadVehicle.position.set(playerPos.x,getGroundHeightAt(playerPos.x,playerPos.z),playerPos.z);offroadVehicle.rotation.y=yaw;}
+            if(isDrivingOffroad){offroadVehicle.position.set(playerPos.x,getGroundHeightAt(playerPos.x,playerPos.z),playerPos.z);offroadVehicle.rotation.y=yaw+Math.PI;}
 
             velocityY -= 0.019 * frameScale;
             playerPos.y += velocityY * frameScale;
@@ -6804,7 +6809,7 @@
                 adventureInteractButton.style.display=interactionTarget?'block':'none';
                 if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterTwoStage==='available'?'F：第2章を始める':(chapterTwoStage==='return-to-guide'?'F：アリアに報告する':(chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する'));
                 else if(interactionTarget?.type==='sniper-pickup') adventureInteractButton.textContent='F：スナイパーを回収';
-                else if(interactionTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'F：オフロード車から降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
+                else if(interactionTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
                 else if(interactionTarget?.type==='part') adventureInteractButton.textContent='F：通信部品を回収';
                 else if(interactionTarget?.type==='console') adventureInteractButton.textContent='F：通信設備を修理';
                 adventureBeaconMeshes.forEach((beacon,index) => {
@@ -6838,7 +6843,7 @@
                 const npcTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=npcTarget?'block':'none';
                 if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'（'+npcTarget.npc.userData.explorationNPC.role+'）';
-                else if(npcTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'F：車から降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
+                else if(npcTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
                 if(battleEventState==='active'&&!dummies.some(d=>d.isBattleEventEnemy&&d.isAlive)){
                     returnFromBattleEvent();
                 }
@@ -6876,6 +6881,7 @@
                 healPrompt.style.display = 'none';
                 healPrompt.disabled = false;
             }
+            if(isDrivingOffroad)sprintButton.textContent='BOOST';else sprintButton.textContent='SPRINT';
             updateVehicleFuelHud();
             aliveHudUpdateTimer += delta;
             if (aliveHudUpdateTimer >= 0.15) {
