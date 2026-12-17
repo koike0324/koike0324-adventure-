@@ -89,6 +89,8 @@
         .spawn-option.selected { border-color: #45c7ff; background: rgba(25,145,205,.32); box-shadow: inset 0 0 0 1px #45c7ff, 0 0 14px rgba(40,170,230,.18); }
         .spawn-option:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
         #spawn-status { min-height: 18px; margin: -8px 0 16px; color: #9edfff; font-size: 12px; }
+        /* 上部の4文字「はじめる」だけを非表示にし、下部の「冒険を始める」は残す */
+        #mode-options .mode-option[data-mode="adventure"] { display: none !important; }
         #start-button {
             width: min(280px, 100%); padding: 15px 24px; border: 0; border-radius: 10px;
             background: linear-gradient(135deg,#20a8d8,#1767bd); color: white;
