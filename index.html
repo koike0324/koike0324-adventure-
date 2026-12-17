@@ -1142,6 +1142,20 @@
         #stamina-hud { left:clamp(150px,13vw,200px)!important; right:auto!important; width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important; }
         #ammo-display { position:fixed!important; left:clamp(150px,13vw,200px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
         #weapon-display { position:fixed!important; left:clamp(226px,calc(13vw + 76px),276px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
+        #battle-mission-overlay{display:none;position:fixed;inset:0;z-index:2147483646;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.78);pointer-events:auto;color:#fff}
+        #battle-mission-panel{width:min(560px,100%);max-height:88vh;overflow-y:auto;box-sizing:border-box;padding:22px;border:1px solid rgba(111,211,255,.65);border-radius:14px;background:linear-gradient(145deg,#172635,#0b121c);box-shadow:0 18px 60px #000a}
+        #battle-mission-panel h2{margin:4px 0 8px;font-size:23px}
+        #battle-mission-panel p{color:#c7d5df;line-height:1.5}
+        .battle-mission-kicker{font-size:11px;letter-spacing:2px;color:#7edbff!important}
+        #battle-mission-list{display:grid;gap:10px;margin:16px 0}
+        .battle-mission-option{display:flex;flex-direction:column;gap:5px;width:100%;padding:13px;text-align:left;color:#fff;background:#1c2d3c;border:1px solid #526777;border-radius:9px;cursor:pointer}
+        .battle-mission-option.selected{border:2px solid #62d5ff;background:#23465a}
+        .battle-mission-option span{font-size:13px;color:#9ce4ff}
+        .battle-mission-option small{font-size:12px;color:#d1dbe2}
+        .battle-mission-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+        .battle-mission-actions button{padding:11px 15px;border:1px solid #7193a8;border-radius:8px;background:#263b4b;color:#fff;font-weight:700;cursor:pointer}
+        #battle-mission-start{background:#176b91;border-color:#75d9ff}
+        @media(max-width:600px){#battle-mission-panel{padding:16px}#battle-mission-panel h2{font-size:20px}.battle-mission-actions button{flex:1}}
     </style>
 </head>
 <body>
@@ -1273,6 +1287,18 @@
             <h3>売却できるアイテム</h3>
             <div id="npc-trade-inventory"></div>
             <button id="npc-trade-close" type="button">取引を終える</button>
+        </div>
+    </section>
+    <section id="battle-mission-overlay" role="dialog" aria-modal="true" aria-labelledby="battle-mission-title">
+        <div id="battle-mission-panel">
+            <p class="battle-mission-kicker">GARRO / COMBAT CONTRACTS</p>
+            <h2 id="battle-mission-title">戦闘ミッションを選択</h2>
+            <p>挑戦したい任務を選んでから受注してください。選ぶだけでは戦闘は始まりません。</p>
+            <div id="battle-mission-list"></div>
+            <div class="battle-mission-actions">
+                <button id="battle-mission-close" type="button">あとで</button>
+                <button id="battle-mission-start" type="button">このミッションを受注</button>
+            </div>
         </div>
     </section>
     <section id="adventure-tutorial" role="dialog" aria-labelledby="adventure-tutorial-title" aria-live="polite">
@@ -2590,25 +2616,53 @@
         let explorationNPCChatIndex={};
         let battleEventState='idle';
         let battleEventReward=500;
-        function startBattleEvent(){
+        let selectedBattleMission='patrol';
+        const battleMissions=[
+            {id:'patrol',name:'平原の巡回警備',rank:'初級',description:'平原の巡回ルートにいる敵を3人倒す。',count:3,reward:500,points:[[-48,112],[-40,120],[-34,110]]},
+            {id:'supply',name:'補給路の確保',rank:'中級',description:'補給路付近に集まった敵を4人倒す。',count:4,reward:800,points:[[-62,96],[-54,104],[-46,96],[-38,104]]},
+            {id:'stronghold',name:'廃拠点の制圧',rank:'上級',description:'廃拠点周辺の敵を5人倒す。',count:5,reward:1200,points:[[-70,126],[-62,134],[-54,126],[-46,134],[-38,126]]}
+        ];
+        const battleMissionOverlay=document.getElementById('battle-mission-overlay');
+        const battleMissionList=document.getElementById('battle-mission-list');
+        function renderBattleMissions(){
+            if(!battleMissionList)return;
+            battleMissionList.innerHTML=battleMissions.map(m=>{
+                const selected=m.id===selectedBattleMission;
+                return '<button type="button" class="battle-mission-option'+(selected?' selected':'')+'" data-mission="'+m.id+'" aria-pressed="'+selected+'"><strong>'+m.name+'</strong><span>'+m.rank+' ・ 敵 '+m.count+'人 ・ 報酬 '+m.reward+' CR</span><small>'+m.description+'</small></button>';
+            }).join('');
+            battleMissionList.querySelectorAll('[data-mission]').forEach(button=>button.addEventListener('click',()=>{
+                selectedBattleMission=button.dataset.mission;renderBattleMissions();
+            }));
+        }
+        function openBattleMissionMenu(){
             if(battleEventState==='active'){
                 const remaining=dummies.filter(d=>d.isBattleEventEnemy&&d.isAlive).length;
-                showRoleSkillNotice('ガロ「平原の敵は残り '+remaining+' 人だ。全員を倒してくれ！」');
+                showRoleSkillNotice('ガロ「現在の任務は進行中だ。残り '+remaining+' 人だぞ。」');
                 return;
             }
+            renderBattleMissions();
+            if(battleMissionOverlay)battleMissionOverlay.style.display='flex';
+        }
+        function startBattleEvent(missionId=selectedBattleMission){
+            if(battleEventState==='active')return;
+            const mission=battleMissions.find(m=>m.id===missionId)||battleMissions[0];
+            selectedBattleMission=mission.id;
+            battleEventReward=mission.reward;
             battleEventState='active';
-            const spawnPoints=[[-48,112],[-40,120],[-34,110]];
-            spawnPoints.forEach((pos,index)=>{
+            if(battleMissionOverlay)battleMissionOverlay.style.display='none';
+            mission.points.forEach((pos,index)=>{
                 const enemy=createDummy(pos[0],pos[1]);
                 enemy.aiSlot=160+index; configureCpuLoadout(enemy);
-                enemy.maxHealth=55; enemy.health=55; enemy.area='plains';
+                enemy.maxHealth=mission.id==='stronghold'?75:55; enemy.health=enemy.maxHealth; enemy.area='plains';
                 enemy.spawnCenter={x:pos[0],z:pos[1]}; enemy.isAlive=true; enemy.respawnTimer=Infinity;
                 enemy.attackTimer=2.5+index*0.6; enemy.isBattleEventEnemy=true;
                 enemy.group.visible=true; enemy.group.traverse(obj=>{if(obj.isMesh&&obj.material&&obj.material.color)obj.material.color.setHex(0x9a5545);});
                 dummies.push(enemy);
             });
-            showRoleSkillNotice('ガロ「平原の巡回イベント開始だ！平原にいる敵3人を倒してくれ！」');
+            showRoleSkillNotice('ガロ「'+mission.name+'を開始する！敵 '+mission.count+' 人を倒してくれ！」');
         }
+        document.getElementById('battle-mission-start')?.addEventListener('click',()=>startBattleEvent(selectedBattleMission));
+        document.getElementById('battle-mission-close')?.addEventListener('click',()=>{if(battleMissionOverlay)battleMissionOverlay.style.display='none';});
 
         const npcTradeOverlay=document.getElementById('npc-trade-overlay');
         const npcTradeTitle=document.getElementById('npc-trade-title');
@@ -2774,7 +2828,7 @@
             if (!target) return;
             if(target.type==='exploration-npc'){
                 const data=target.npc.userData.explorationNPC;
-                if(data.name==='ガロ'){startBattleEvent();return;}
+                if(data.name==='ガロ'){openBattleMissionMenu();return;}
                 if(openNpcTrade(data.name))return;
                 const index=explorationNPCChatIndex[data.name]||0;
                 showRoleSkillNotice(data.name+'（'+data.role+'／'+data.area+'）「'+data.lines[index%data.lines.length]+'」');
