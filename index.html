@@ -2813,6 +2813,8 @@
         adventureTutorialSkip.addEventListener('click', closeAdventureTutorial);
 
         function getAdventureInteractionTarget() {
+            // 戦闘ミッション中はNPCとの会話・操作を無効にする。
+            if (explorationMode && battleEventState === 'active') return null;
             if (explorationMode) {
                 let nearest=null,nearestDistance=7;
                 for(const npc of explorationNPCs){
@@ -6402,7 +6404,8 @@
                 pinRing.rotation.z=performance.now()*0.0012;
                 pinHead.rotation.y=Math.PI/4+performance.now()*0.0007;
             }
-            if (!explorationMode) updateDummies(delta);
+            // 探索モード中も戦闘ミッションが進行している間は敵AIを更新する。
+            if (!explorationMode || battleEventState === 'active') updateDummies(delta);
             // アリアは戦闘中にプレイヤーへ同行し、近くの敵を援護射撃する。
             if (adventureMode && !explorationMode && chapterOneRoadEncounterStarted) {
                 const roadEnemies = dummies.filter(d => d.isRoadGuard && d.isAlive);
@@ -6488,7 +6491,7 @@
                     battleEventState='complete'; credits+=battleEventReward;
                     showRoleSkillNotice('戦闘イベントクリア！報酬 '+battleEventReward+' クレジットを獲得した。ガロに話しかけると再挑戦できるよ。');
                 }
-                explorationNPCs.forEach((npc,i)=>{npc.visible=true;npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
+                explorationNPCs.forEach((npc,i)=>{npc.visible=battleEventState!=='active';if(npc.visible)npc.rotation.y+=delta*(0.08+Math.sin(clock.elapsedTime+i)*0.015);});
             }
             nearbyHealingStation = null;
             let closestStationDistance = Infinity;
