@@ -2631,9 +2631,9 @@
         let battleEventReward=500;
         let selectedBattleMission='patrol';
         const battleMissions=[
-            {id:'patrol',name:'平原の巡回警備',rank:'初級',description:'平原の巡回ルートにいる敵を3人倒す。',area:'平原・東側の巡回路',playerStart:{x:-56,z:112},count:3,reward:500,points:[[-48,112],[-40,120],[-34,110]]},
-            {id:'supply',name:'補給路の確保',rank:'中級',description:'補給路付近に集まった敵を4人倒す。',area:'平原・南の補給路',playerStart:{x:-70,z:96},count:4,reward:800,points:[[-62,96],[-54,104],[-46,96],[-38,104]]},
-            {id:'stronghold',name:'廃拠点の制圧',rank:'上級',description:'廃拠点周辺の敵を5人倒す。',area:'平原・北の廃拠点',playerStart:{x:-78,z:126},count:5,reward:1200,points:[[-70,126],[-62,134],[-54,126],[-46,134],[-38,126]]}
+            {id:'patrol',name:'平原の巡回警備',rank:'初級',description:'平原の巡回ルートにいる敵を3人倒す。',area:'平原・東側の巡回路',playerStart:{x:-56,z:18},count:3,reward:500,points:[[-45,18],[-38,25],[-30,14]]},
+            {id:'supply',name:'補給路の確保',rank:'中級',description:'補給路付近に集まった敵を4人倒す。',area:'平原・南の補給路',playerStart:{x:-70,z:-38},count:4,reward:800,points:[[-60,-38],[-52,-30],[-44,-42],[-36,-32]]},
+            {id:'stronghold',name:'廃拠点の制圧',rank:'上級',description:'廃拠点周辺の敵を5人倒す。',area:'平原・北の廃拠点',playerStart:{x:-70,z:40},count:5,reward:1200,points:[[-60,40],[-52,44],[-44,36],[-36,44],[-28,38]]}
         ];
         const battleMissionOverlay=document.getElementById('battle-mission-overlay');
         const battleMissionList=document.getElementById('battle-mission-list');
@@ -2663,7 +2663,7 @@
                 const enemy=createDummy(pos[0],pos[1]);
                 enemy.aiSlot=160+index; configureCpuLoadout(enemy);
                 enemy.maxHealth=mission.id==='stronghold'?75:55; enemy.health=enemy.maxHealth; enemy.area='plains';
-                enemy.spawnCenter={x:pos[0],z:pos[1]}; enemy.isAlive=true; enemy.respawnTimer=Infinity;
+                enemy.spawnCenter={x:pos[0],z:pos[1]}; enemy.group.position.y=getGroundHeightAt(pos[0],pos[1]); enemy.isAlive=true; enemy.respawnTimer=Infinity;
                 enemy.attackTimer=2.5+index*0.6; enemy.isBattleEventEnemy=true;
                 enemy.group.visible=true; enemy.group.traverse(obj=>{if(obj.isMesh&&obj.material&&obj.material.color)obj.material.color.setHex(0x9a5545);});
                 dummies.push(enemy);
