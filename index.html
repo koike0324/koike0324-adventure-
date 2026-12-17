@@ -1459,7 +1459,7 @@
             <div><b>左クリック</b>：射撃　<b>右クリック長押し</b>：覗く</div>
             <div><b>Space</b>：ジャンプ　<b>G</b>：空中で滑空（自動三人称）　<b>C / Ctrl 長押し</b>：移動中にスライディング</div>
             <div><b>C / Ctrlを短く押す</b>：しゃがみ</div>
-            <div><b>Shift</b>：スタミナ消費ダッシュ　<b>G</b>：空中で滑空　<b>R</b>：リロード</div>
+            <div><b>T</b>：スプリント／車のブースト　<b>G</b>：空中で滑空　<b>R</b>：リロード</div>
             <div><b>E</b>：武器切り替え　<b>Q</b>：選択ロールの専用スキル</div>
             <div><b>F</b>：回復ステーションを使用（近くにいる時）</div>
         </div>
@@ -2479,7 +2479,7 @@
         const adventureTutorialSkip = document.getElementById('adventure-tutorial-skip');
         let adventureTutorialIndex = 0;
         const adventureTutorialPages = [
-            {title:'移動する',pc:'W・A・S・Dキーで前後左右に移動します。Shiftキーを押しながら前進するとダッシュできます。',screen:'画面左下のスティックを動かすと前後左右に移動します。画面のダッシュボタンも使えます。'},
+            {title:'移動する',pc:'W・A・S・Dキーで前後左右に移動します。Tキーを押しながら前進するとスプリントできます。車に乗っている時はブーストになります。',screen:'画面左下のスティックを動かすと前後左右に移動します。画面のダッシュボタンも使えます。'},
             {title:'周囲を見渡す',pc:'マウスを動かすと視点が変わります。周囲を見て、目印や建物を探してみましょう。',screen:'画面右側をスワイプすると視点が変わります。周囲を見て、目印や建物を探してみましょう。'},
             {title:'ナイフで攻撃',pc:'左クリックでナイフを振り、近くの相手を切りつけます。',screen:'FIREボタンでナイフを振り、近くの相手を切りつけます。'},
             {title:'物資箱を調べる',pc:'第2章でアリアから依頼を受けた後、森の青く光る物資箱を調べるとスナイパーを入手できます。',screen:'第2章でアリアから依頼を受けた後、森の青く光る物資箱に近づき、会話ボタンを押すとスナイパーを入手できます。'},
@@ -6628,9 +6628,9 @@
             // 斜め移動でも前後左右と同じ速度にする
             if (moveVec.lengthSq() > 1) moveVec.normalize();
             const crouchingNow = crouchInputHeld || slideTimer > 0;
-            const wantsSprint = !isDrivingOffroad && (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
+            const wantsSprint = !isDrivingOffroad && (sprintInputHeld || keys['t']) && !crouchingNow && moveF > 0.1;
             const sprintingNow = wantsSprint && stamina > 0.5;
-            const vehicleBoosting=isDrivingOffroad&&(sprintInputHeld||keys['shift'])&&vehicleFuel>0;
+            const vehicleBoosting=isDrivingOffroad&&(sprintInputHeld||keys['t'])&&vehicleFuel>0;
             const vehicleMoving=isDrivingOffroad&&Math.hypot(moveF,moveR)>0.05&&vehicleFuel>0;
             const desiredSpeed = isDrivingOffroad ? (vehicleFuel>0?(vehicleBoosting?0.58:0.34):0) : MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
             if(isDrivingOffroad&&vehicleMoving)vehicleFuel=Math.max(0,vehicleFuel-delta*(vehicleBoosting?3.2:1.8));
