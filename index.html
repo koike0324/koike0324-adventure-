@@ -4267,26 +4267,31 @@
             const now=Date.now()/1000;
             if(isPaused || roundTransition || buyPhaseActive || (roundModeActive && !playerRoundAlive) || now-lastShotTime<weapons.knife.fireRate) return;
             lastShotTime=now;
-            // ナイフ本体をY軸回転させ、画面右から左へ横一文字に振る。
+            // ナイフを画面右上から左下へ斜めに振り下ろす。
             const swingStarted = performance.now();
-            const swingDuration = 360;
-            const baseRotationY = currentGunModel.rotation.y;
+            const swingDuration = 320;
             const baseRotationX = currentGunModel.rotation.x;
+            const baseRotationY = currentGunModel.rotation.y;
+            const baseRotationZ = currentGunModel.rotation.z;
             const basePositionX = currentGunModel.position.x;
+            const basePositionY = currentGunModel.position.y;
+            const basePositionZ = currentGunModel.position.z;
             const animateKnifeSwing = (nowTime) => {
                 const progress = Math.min(1,(nowTime-swingStarted)/swingDuration);
-                const sweep = progress < 0.5
-                    ? -1.15 + (progress/0.5)*2.3
-                    : 1.15 - ((progress-0.5)/0.5)*2.3;
-                const power = Math.sin(progress*Math.PI);
-                currentGunModel.rotation.y = baseRotationY + sweep;
-                currentGunModel.rotation.x = baseRotationX - 0.22*power;
-                currentGunModel.position.x = basePositionX + 0.12*power;
-                currentGunModel.position.y = -0.30 - 0.10*power;
+                // 前半で斜めに振り下ろし、後半で素早く構えに戻す。
+                const downstroke = progress < 0.58 ? Math.sin((progress/0.58)*Math.PI/2) : 1;
+                const recovery = progress < 0.58 ? 0 : (progress-0.58)/0.42;
+                const slash = downstroke*(1-recovery);
+                currentGunModel.rotation.x = baseRotationX - 0.72*slash;
+                currentGunModel.rotation.y = baseRotationY + 0.18*slash;
+                currentGunModel.rotation.z = baseRotationZ - 0.95*slash;
+                currentGunModel.position.x = basePositionX - 0.20*slash;
+                currentGunModel.position.y = basePositionY - 0.22*slash;
+                currentGunModel.position.z = basePositionZ + 0.10*slash;
                 if(progress<1) requestAnimationFrame(animateKnifeSwing);
                 else {
-                    currentGunModel.rotation.set(0,0,0);
-                    currentGunModel.position.set(0.34,-0.30,-0.46);
+                    currentGunModel.rotation.set(baseRotationX,baseRotationY,baseRotationZ);
+                    currentGunModel.position.set(basePositionX,basePositionY,basePositionZ);
                 }
             };
             requestAnimationFrame(animateKnifeSwing);
