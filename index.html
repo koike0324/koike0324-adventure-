@@ -6818,6 +6818,7 @@
                 const npcTarget=getAdventureInteractionTarget();
                 adventureInteractButton.style.display=npcTarget?'block':'none';
                 if(npcTarget?.type==='exploration-npc') adventureInteractButton.textContent='F：'+npcTarget.npc.userData.explorationNPC.name+'（'+npcTarget.npc.userData.explorationNPC.role+'）';
+                else if(npcTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'F：車から降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
                 if(battleEventState==='active'&&!dummies.some(d=>d.isBattleEventEnemy&&d.isAlive)){
                     returnFromBattleEvent();
                 }
