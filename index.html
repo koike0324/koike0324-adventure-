@@ -6202,7 +6202,7 @@
                 const isAdventure = selectedGameMode === 'adventure';
                 combatModeStep.hidden = isTraining || isOnline || isAdventure;
                 roleStep.hidden = !isTraining;
-                startButton.hidden = !(isTraining || isAdventure);
+                startButton.hidden = true; // 開始ボタンは画面に表示せず、モード選択やファイル選択から内部的に開始する
                 startBackButton.hidden = isOnline;
                 if (isOnline) {
                     modeStatus.textContent = 'オンライン戦：ルームコードまたは自動マッチングで参加';
@@ -6228,7 +6228,7 @@
             button.addEventListener('click', () => {
                 selectedCombatMode = button.dataset.combatMode;
                 roleStep.hidden = false;
-                startButton.hidden = false;
+                startButton.hidden = true;
                 document.querySelectorAll('[data-combat-mode]').forEach(option => {
                     const selected = option === button;
                     option.classList.toggle('selected', selected);
