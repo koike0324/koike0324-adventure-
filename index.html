@@ -3283,17 +3283,19 @@
         }
 
         function setAiming(value) {
-            isAiming = Boolean(value);
+            // ナイフはADS非対応。車の運転中もエイム操作を受け付けない。
+            const aimingAllowed = !isDrivingOffroad && currentWeapon !== 'knife';
+            isAiming = Boolean(value) && aimingAllowed;
             adsButton.classList.toggle('enabled', isAiming);
             adsButton.textContent = isAiming ? 'AIM: ON' : 'AIM: OFF';
             adsButton.setAttribute('aria-pressed', String(isAiming));
             const sniperScopeActive = isAiming && currentWeapon === 'sniper';
             scopeOverlay.style.display = sniperScopeActive ? 'block' : 'none';
-            if (typeof gunGroup !== 'undefined') gunGroup.visible = !sniperScopeActive;
+            if (typeof gunGroup !== 'undefined') gunGroup.visible = !isDrivingOffroad && !sniperScopeActive;
             document.getElementById('crosshair').style.opacity = isAiming ? '0' : '1';
             updateShotgunReticle();
         }
-        adsButton.addEventListener('pointerdown', e => { e.preventDefault(); try { adsButton.setPointerCapture(e.pointerId); } catch (_) {} setAiming(!isAiming); });
+        adsButton.addEventListener('pointerdown', e => { e.preventDefault(); try { adsButton.setPointerCapture(e.pointerId); } catch (_) {} if(isDrivingOffroad||currentWeapon==='knife'){setAiming(false);return;} setAiming(!isAiming); });
         document.addEventListener('pointerdown', e => { if (e.button === 2 && selectedControlMode === 'pc') setAiming(true); });
         document.addEventListener('pointerup', e => { if (e.button === 2 && selectedControlMode === 'pc') setAiming(false); });
         document.addEventListener('pointercancel', () => { if (selectedControlMode === 'pc') setAiming(false); });
