@@ -3426,6 +3426,8 @@
             }
 
             model.position.set(type === 'knife' ? 0.34 : 0.32,type === 'knife' ? -0.30 : -0.28,type === 'knife' ? -0.46 : -0.50);
+            // ナイフは刃先を上にした縦持ちの構えにする。
+            if(type === 'knife') model.rotation.x = Math.PI/2;
             model.scale.setScalar(type === 'pistol' ? 1 : type === 'knife' ? 1.15 : 0.82);
             gunGroup.add(model);
             currentGunModel = model;
@@ -4282,9 +4284,10 @@
                 const downstroke = progress < 0.58 ? Math.sin((progress/0.58)*Math.PI/2) : 1;
                 const recovery = progress < 0.58 ? 0 : (progress-0.58)/0.42;
                 const slash = downstroke*(1-recovery);
-                currentGunModel.rotation.x = baseRotationX - 0.72*slash;
-                currentGunModel.rotation.y = baseRotationY + 0.18*slash;
-                currentGunModel.rotation.z = baseRotationZ - 0.95*slash;
+                currentGunModel.rotation.x = baseRotationX - 0.10*slash;
+                currentGunModel.rotation.y = baseRotationY + 0.12*slash;
+                // 縦に構えたナイフを手首ごと傾け、右上から左下へ斜めに振り下ろす。
+                currentGunModel.rotation.z = baseRotationZ - 1.05*slash;
                 currentGunModel.position.x = basePositionX - 0.20*slash;
                 currentGunModel.position.y = basePositionY - 0.22*slash;
                 currentGunModel.position.z = basePositionZ + 0.10*slash;
