@@ -96,6 +96,16 @@
             box-shadow: 0 6px 22px rgba(20,130,210,.35); touch-action: manipulation;
         }
         #start-button:active { transform: scale(.98); }
+        #start-file-overlay { position:fixed; inset:0; z-index:2147483647; display:none; align-items:center; justify-content:center; padding:18px; box-sizing:border-box; background:rgba(0,0,0,.82); }
+        #start-file-panel { width:min(440px,100%); max-height:85vh; overflow-y:auto; padding:22px; box-sizing:border-box; border:1px solid rgba(100,200,245,.55); border-radius:16px; background:#0b1b2b; color:#fff; box-shadow:0 18px 60px rgba(0,0,0,.5); }
+        #start-file-panel h2 { margin:0 0 8px; color:#bfeaff; }
+        #start-file-panel p { color:#c7d8e6; font-size:13px; line-height:1.6; }
+        #start-file-list { display:grid; gap:10px; margin:16px 0; }
+        .start-file-option { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; padding:13px; border:1px solid #45647a; border-radius:10px; background:#142d43; color:#fff; text-align:left; cursor:pointer; }
+        .start-file-option strong { display:block; font-size:15px; }
+        .start-file-option small { display:block; margin-top:4px; color:#a9c6d8; }
+        .start-file-option:disabled { opacity:.45; cursor:not-allowed; }
+        #start-file-cancel { width:100%; padding:11px; border:0; border-radius:8px; background:#46566a; color:#fff; font-weight:800; cursor:pointer; }
         #start-hint { margin: 16px 0 0; color: #91a5b5; font-size: 12px; }
         #game-settings { margin: 10px auto 16px; padding: 16px; max-width: 420px; border: 1px solid rgba(100,200,245,.4); border-radius: 12px; background: rgba(2,12,24,.72); text-align: left; }
         #game-settings[hidden] { display: none !important; }
@@ -1231,6 +1241,18 @@
             </section>
             <button id="start-button" type="button">冒険を始める</button>
             <button id="start-back-button" class="online-action secondary" type="button" hidden>前の画面に戻る</button>
+            <section id="start-file-overlay" role="dialog" aria-modal="true" aria-labelledby="start-file-title">
+                <div id="start-file-panel">
+                    <h2 id="start-file-title">セーブファイルを選択</h2>
+                    <p>どのファイルで冒険を始めますか？データがあるファイルは続きから、空のファイルは新しく開始します。</p>
+                    <div id="start-file-list">
+                        <button class="start-file-option" type="button" data-start-slot="1"><span><strong>ファイル1</strong><small data-start-slot-label="1">確認中…</small></span><span>›</span></button>
+                        <button class="start-file-option" type="button" data-start-slot="2"><span><strong>ファイル2</strong><small data-start-slot-label="2">確認中…</small></span><span>›</span></button>
+                        <button class="start-file-option" type="button" data-start-slot="3"><span><strong>ファイル3</strong><small data-start-slot-label="3">確認中…</small></span><span>›</span></button>
+                    </div>
+                    <button id="start-file-cancel" type="button">戻る</button>
+                </div>
+            </section>
             </section>
             <button id="online-open-button" type="button" hidden>🌐 オンライン対戦</button>
             <section id="online-panel" aria-label="オンライン対戦">
@@ -6241,8 +6263,16 @@
             });
             modeStatus.textContent = 'プレイ方法を選んでください';
         });
+        const startFileOverlay=document.getElementById('start-file-overlay');
+        let pendingStartSlot=null;
         document.getElementById('start-button').addEventListener('click', () => {
             if (gameStarted) return;
+            if (selectedGameMode==='adventure' && startButton.dataset.fileChosen!=='true') {
+                refreshStartFileOptions();
+                startFileOverlay.style.display='flex';
+                return;
+            }
+            startButton.dataset.fileChosen='';
             trainingMode = false;
             adventureMode = true;
             explorationMode = true;
@@ -6321,6 +6351,12 @@
             }
             gameStarted = true;
             createCreditPickups();
+            if (pendingStartSlot!==null) {
+                const chosenSlot=pendingStartSlot;
+                pendingStartSlot=null;
+                try { if (localStorage.getItem(SAVE_SLOT_PREFIX+chosenSlot)) loadGameSlot(chosenSlot); }
+                catch(error) { saveLoadStatus.textContent='セーブファイルを読み込めませんでした'; }
+            }
             document.getElementById('pause-open-button').style.display='block';
             document.getElementById('backpack-open-button').style.display='block';
             document.getElementById('health-hud').hidden = false;
@@ -6341,7 +6377,28 @@
         // 3つの独立したセーブスロット。ブラウザ内に保存され、同じ端末・ブラウザで読み込める。
         const SAVE_SLOT_PREFIX='ashen-world-save-slot-';
         const saveLoadStatus=document.getElementById('save-load-status');
+        function refreshStartFileOptions(){
+            for(let slot=1;slot<=3;slot++){
+                let hasData=false;
+                try { hasData=!!localStorage.getItem(SAVE_SLOT_PREFIX+slot); } catch(error) {}
+                const label=document.querySelector('[data-start-slot-label="'+slot+'"]');
+                const button=document.querySelector('[data-start-slot="'+slot+'"]');
+                if(label) label.textContent=hasData?'セーブデータあり・続きから':'空きファイル・新しく開始';
+                if(button) button.setAttribute('aria-label','ファイル'+slot+(hasData?'、続きから':'、新しく開始'));
+            }
+        }
+        document.querySelectorAll('[data-start-slot]').forEach(button=>button.addEventListener('click',()=>{
+            pendingStartSlot=Number(button.dataset.startSlot);
+            startFileOverlay.style.display='none';
+            startButton.dataset.fileChosen='true';
+            startButton.click();
+        }));
+        document.getElementById('start-file-cancel').addEventListener('click',()=>{
+            startFileOverlay.style.display='none';
+            startButton.dataset.fileChosen='';
+        });
         function refreshSaveSlotLabels(){
+            refreshStartFileOptions();
             for(let slot=1;slot<=3;slot++){
                 const row=document.querySelector('.save-slot-row[data-slot="'+slot+'"]');
                 const loadButton=row?.querySelector('[data-load]');
