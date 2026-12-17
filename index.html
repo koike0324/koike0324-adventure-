@@ -1196,7 +1196,6 @@
             <p id="start-description">広大な世界を自由に探索しよう。スナイパーライフルを使って、遺跡や遠くの仕掛けを調べよう。</p>
             <h2 id="mode-title">OPEN WORLD ADVENTURE</h2>
             <div id="mode-options" role="group" aria-label="ゲームモード">
-                <button class="mode-option selected" type="button" data-mode="adventure" aria-pressed="true">はじめる</button>
             </div>
             <p id="mode-status" aria-live="polite">探索・クエスト・遠距離ギミックを楽しもう</p>
             <h2 id="control-title">操作する端末を選択</h2>
@@ -5888,6 +5887,14 @@
                 controlStatus.textContent = selectedControlMode === 'pc'
                     ? '選択中：パソコンで操作（WASD・マウス）'
                     : '選択中：タブレットで操作（画面上のボタン）';
+                // 「はじめる」ボタンをなくし、操作端末を選んだらセーブファイル選択へ進む。
+                if (selectedGameMode === 'adventure') {
+                    const fileOverlay = document.getElementById('start-file-overlay');
+                    if (fileOverlay) {
+                        refreshStartFileOptions();
+                        fileOverlay.style.display = 'flex';
+                    }
+                }
             });
         });
         const roleDefinitions = {
