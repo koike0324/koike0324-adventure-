@@ -2322,6 +2322,34 @@
             return dummy;
         });
 
+        // オープンワールド探索用の敵CPUを、マップ各地に間隔を空けて配置する。
+        const WORLD_ENEMY_COUNT = 12;
+        const worldEnemyPositions = [];
+        for (let i = 0; i < WORLD_ENEMY_COUNT; i++) {
+            let pos = null;
+            for (let attempt = 0; attempt < 80; attempt++) {
+                const candidate = findOpenPosition(3);
+                const farFromOthers = worldEnemyPositions.every(p => Math.hypot(p.x-candidate.x,p.z-candidate.z) >= 58);
+                const farFromBase = Math.hypot(candidate.x+3,candidate.z+10) >= 32;
+                if (farFromOthers && farFromBase && getGroundHeightAt(candidate.x,candidate.z) < 8) {
+                    pos = candidate;
+                    break;
+                }
+            }
+            if (!pos) continue;
+            worldEnemyPositions.push(pos);
+            const enemy = createDummy(pos.x,pos.z);
+            enemy.aiSlot = dummies.length;
+            enemy.area = 'world';
+            enemy.isWorldEnemy = true;
+            enemy.spawnCenter = {x:pos.x,z:pos.z};
+            enemy.group.position.y = getGroundHeightAt(pos.x,pos.z);
+            enemy.group.rotation.y = Math.random()*Math.PI*2;
+            enemy.respawnTimer = 0;
+            configureCpuLoadout(enemy);
+            dummies.push(enemy);
+        }
+
         // 各エリアに1台ずつ設置する回復ステーション
         function findHealingStationPosition(area) {
             const b = AREA_BOUNDS[area];
@@ -4791,7 +4819,7 @@
                     dummy.respawnTimer = Math.max(0, dummy.respawnTimer - delta);
                     if (dummy.respawnTimer <= 0) {
                         // 倒された場所ではなく、各エリアの安全な中央付近に3秒後復帰
-                        const pos = findAreaCenterSpawn(dummy.area, 1.2);
+                        const pos = dummy.isWorldEnemy ? findOpenPosition(2.5) : findAreaCenterSpawn(dummy.area, 1.2);
                         dummy.spawnCenter = pos;
                         dummy.group.position.set(pos.x, getGroundHeightAt(pos.x,pos.z), pos.z);
                         dummy.health = dummy.maxHealth;
@@ -6227,7 +6255,7 @@
             applyControlMode();
             respawnPlayer(true);
             // オンライン戦は人間プレイヤー同士で対戦し、CPUは出現・行動させない。
-            dummies.forEach(dummy => { dummy.group.visible = (!explorationMode || !!dummy.isBattleEventEnemy) && !trainingMode && !onlineBattleActive; });
+            dummies.forEach(dummy => { dummy.group.visible = (!explorationMode || !!dummy.isBattleEventEnemy || !!dummy.isWorldEnemy) && !trainingMode && !onlineBattleActive; });
             if (!trainingMode && !onlineBattleActive && !adventureMode) startRoundMatch();
             else {
                 roundModeActive=false;
