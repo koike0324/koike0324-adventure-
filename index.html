@@ -2688,7 +2688,8 @@
             {name:'ユイ',role:'廃墟の物資調査員',area:'廃墟都市',x:83,z:-68,color:0x8a668e,lines:['私は廃墟都市の物資調査員。使えそうな建物や物資を探しているの。','建物の中や路地には、まだ調べられる場所が残っているかもしれない。','崩れた建物には近づきすぎないで。安全な道を選んでね。']},
             {name:'ダン',role:'森林レンジャー',area:'森林集落',x:330,z:270,color:0x66845b,lines:['森の見回りをしているレンジャーのダンだよ。','森では道を見失いやすいから、来た方向と目印を覚えておくといい。','集落の周辺で異常がないか確認しているんだ。']},
             {name:'ソラ',role:'採石場の整備士',area:'採石場',x:-390,z:55,color:0x9b6656,lines:['採石場の設備を点検している整備士のソラだ。','古い機械や足場は傷んでいることがある。周囲をよく見て進んで。','岩場では無理に近道せず、通りやすい道を探すのがいいよ。']},
-            {name:'ケイ',role:'通信技師',area:'無線塔',x:235,z:-230,color:0x557f86,lines:['無線塔を調べている通信技師のケイだ。','アンテナや配線が直れば、離れた場所とも連絡できるかもしれない。','高所は風が強い。足元に注意して作業しているよ。']}
+            {name:'ケイ',role:'通信技師',area:'無線塔',x:235,z:-230,color:0x557f86,lines:['無線塔を調べている通信技師のケイだ。','アンテナや配線が直れば、離れた場所とも連絡できるかもしれない。','高所は風が強い。足元に注意して作業しているよ。']},
+            {name:'バル',role:'燃料販売員',area:'廃工場',x:-286,z:-258,color:0xb06a36,lines:['廃工場で燃料を扱っている。オフロード車の燃料ならここで買えるぞ。']}
         ];
         function createExplorationNPC(data,index){
             const group=new THREE.Group();
@@ -2716,6 +2717,24 @@
         }
         explorationNPCs.length=0;
         explorationNPCLines.forEach(createExplorationNPC);
+        // 廃工場に置くオフロード車。Fキー／画面の操作ボタンで乗り降りする。
+        let offroadVehicle=null;
+        let isDrivingOffroad=false;
+        let vehicleFuel=0;
+        const MAX_VEHICLE_FUEL=100;
+        function createOffroadVehicle(){
+            const g=new THREE.Group();
+            const bodyMat=new THREE.MeshStandardMaterial({color:0x596b42,metalness:0.25,roughness:0.8});
+            const darkMat=new THREE.MeshStandardMaterial({color:0x202528,roughness:0.95});
+            const glassMat=new THREE.MeshStandardMaterial({color:0x7da5ad,metalness:0.25,roughness:0.25});
+            const body=new THREE.Mesh(new THREE.BoxGeometry(2.25,0.72,4.1),bodyMat);body.position.y=1.05;g.add(body);
+            const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.85,0.9,1.85),bodyMat);cabin.position.set(0,1.78,-0.25);g.add(cabin);
+            const windshield=new THREE.Mesh(new THREE.BoxGeometry(1.62,0.58,0.06),glassMat);windshield.position.set(0,1.82,0.72);g.add(windshield);
+            for(const x of [-1.16,1.16])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.48,0.48,0.28,12),darkMat);wheel.rotation.z=Math.PI/2;wheel.position.set(x,0.62,z);g.add(wheel);}
+            const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.35,0.2,0.22),darkMat);bumper.position.set(0,0.78,2.08);g.add(bumper);
+            g.position.set(-315,getGroundHeightAt(-315,-255),-255);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);return g;
+        }
+        offroadVehicle=createOffroadVehicle();
         let activeExplorationNPC=null;
         let explorationNPCChatIndex={};
         let battleEventState='idle';
@@ -2864,6 +2883,7 @@
                 {id:'shotgun',name:'ショットガン弾（1マガジン分）',price:150,type:'ammo'},
                 {id:'sniper',name:'スナイパー弾（1マガジン分）',price:120,type:'ammo'}
             ]},
+            'バル':{title:'廃工場の燃料販売所',description:'オフロード車用の燃料を販売している。燃料100まで補給できる。',items:[{id:'vehicle-fuel',name:'車両燃料 25',price:150,type:'fuel'}]},
             'ユイ':{title:'廃墟都市の物資交換所',description:'調査員のユイ。武器の購入と、所持している武器の売却ができる。',items:[
                 {id:'rifle',name:'ライフル',price:2600,type:'weapon'},
                 {id:'shotgun',name:'ショットガン',price:1600,type:'weapon'},
@@ -2884,15 +2904,16 @@
                 const ammoItem=item.type==='ammo';
                 const hasWeapon=ammoItem&&ownedWeapons.has(item.id);
                 const reserveFull=hasWeapon&&(reserveAmmoByWeapon[item.id]||0)>=weapons[item.id].maxAmmo*5;
-                const label=ammoItem?(!hasWeapon?'銃が必要':(reserveFull?'弾薬上限':'購入')):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入');
+                const label=item.type==='fuel'?(vehicleFuel>=MAX_VEHICLE_FUEL?'満タン':'燃料を購入'):(ammoItem?(!hasWeapon?'銃が必要':(reserveFull?'弾薬上限':'購入')):(item.type==='weapon'?(owned?'所持済み':'購入'):'購入'));
                 const row=document.createElement('div');row.className='npc-trade-item';
                 const info=document.createElement('span');info.textContent=item.name+' — '+item.price+' credits';
                 const button=document.createElement('button');button.type='button';button.textContent=label;
-                button.disabled=(ammoItem?(!hasWeapon||reserveFull):owned)||credits<item.price;
+                button.disabled=(item.type==='fuel'?vehicleFuel>=MAX_VEHICLE_FUEL:(ammoItem?(!hasWeapon||reserveFull):owned))||credits<item.price;
                 button.addEventListener('click',()=>{
-                    if(credits<item.price||(ammoItem&&(!ownedWeapons.has(item.id)||(reserveAmmoByWeapon[item.id]||0)>=weapons[item.id].maxAmmo*5))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
+                    if(credits<item.price||(item.type==='fuel'&&vehicleFuel>=MAX_VEHICLE_FUEL)||(ammoItem&&(!ownedWeapons.has(item.id)||(reserveAmmoByWeapon[item.id]||0)>=weapons[item.id].maxAmmo*5))||(item.type==='weapon'&&ownedWeapons.has(item.id)))return;
                     credits-=item.price;
-                    if(item.type==='weapon'){ownedWeapons.add(item.id);ammoByWeapon[item.id]=weapons[item.id].maxAmmo;}
+                    if(item.type==='fuel')vehicleFuel=Math.min(MAX_VEHICLE_FUEL,vehicleFuel+25);
+                    else if(item.type==='weapon'){ownedWeapons.add(item.id);ammoByWeapon[item.id]=weapons[item.id].maxAmmo;}
                     else if(item.type==='ammo'){
                         reserveAmmoByWeapon[item.id]=Math.min(weapons[item.id].maxAmmo*5,(reserveAmmoByWeapon[item.id]||0)+weapons[item.id].maxAmmo);
                         if(currentWeapon===item.id) document.getElementById('ammo-display').innerText=ammoText(item.id);
@@ -2965,6 +2986,9 @@
             // 戦闘ミッション中はNPCとの会話・操作を無効にする。
             if (explorationMode && (battleEventState === 'active' || battleEventState === 'returning')) return null;
             if (explorationMode) {
+                if(isDrivingOffroad)return {type:'offroad-vehicle',distance:0};
+                const vehicleDistance=Math.hypot(playerPos.x-offroadVehicle.position.x,playerPos.z-offroadVehicle.position.z);
+                if(vehicleDistance<5)return {type:'offroad-vehicle',distance:vehicleDistance};
                 let nearest=null,nearestDistance=7;
                 for(const npc of explorationNPCs){
                     const distance=Math.hypot(playerPos.x-npc.position.x,playerPos.z-npc.position.z);
@@ -3015,6 +3039,12 @@
             if (!adventureMode || !gameStarted || isPaused) return;
             const target=getAdventureInteractionTarget();
             if (!target) return;
+            if(target.type==='offroad-vehicle'){
+                if(isDrivingOffroad){isDrivingOffroad=false;playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車から降りました。燃料 '+Math.floor(vehicleFuel)+' / '+MAX_VEHICLE_FUEL);}
+                else if(vehicleFuel<=0)showRoleSkillNotice('燃料がありません。廃工場のバルから燃料を購入してください。');
+                else {isDrivingOffroad=true;playerPos.x=offroadVehicle.position.x;playerPos.z=offroadVehicle.position.z;playerPos.y=getGroundHeightAt(playerPos.x,playerPos.z)+playerEyeHeight;showRoleSkillNotice('オフロード車に乗りました。WASD／スティックで運転、Fで降車。燃料 '+Math.floor(vehicleFuel));}
+                return;
+            }
             if(target.type==='exploration-npc'){
                 const data=target.npc.userData.explorationNPC;
                 if(data.name==='ガロ'){openBattleMissionMenu();return;}
@@ -6576,7 +6606,9 @@
             const crouchingNow = crouchInputHeld || slideTimer > 0;
             const wantsSprint = (sprintInputHeld || keys['shift']) && !crouchingNow && moveF > 0.1;
             const sprintingNow = wantsSprint && stamina > 0.5;
-            const desiredSpeed = MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
+            const vehicleMoving=isDrivingOffroad&&Math.hypot(moveF,moveR)>0.05&&vehicleFuel>0;
+            const desiredSpeed = isDrivingOffroad ? (vehicleFuel>0?0.34:0) : MOVE_SPEED * (crouchingNow ? 0.62 : sprintingNow ? 1.55 : 1);
+            if(isDrivingOffroad&&vehicleMoving)vehicleFuel=Math.max(0,vehicleFuel-delta*1.8);
             if (sprintingNow) stamina = Math.max(0, stamina - SPRINT_STAMINA_RATE * delta);
             else stamina = Math.min(MAX_STAMINA, stamina + 17 * delta);
             updateStaminaUI();
@@ -6613,6 +6645,7 @@
             );
             playerPos.x = resolvedPlayer.x;
             playerPos.z = resolvedPlayer.z;
+            if(isDrivingOffroad){offroadVehicle.position.set(playerPos.x,getGroundHeightAt(playerPos.x,playerPos.z),playerPos.z);offroadVehicle.rotation.y=yaw;}
 
             velocityY -= 0.019 * frameScale;
             playerPos.y += velocityY * frameScale;
@@ -6751,6 +6784,7 @@
                 adventureInteractButton.style.display=interactionTarget?'block':'none';
                 if(interactionTarget?.type==='guide') adventureInteractButton.textContent=chapterTwoStage==='available'?'F：第2章を始める':(chapterTwoStage==='return-to-guide'?'F：アリアに報告する':(chapterOneStage==='not-started'?'F：アリアと話す':'F：アリアに報告する'));
                 else if(interactionTarget?.type==='sniper-pickup') adventureInteractButton.textContent='F：スナイパーを回収';
+                else if(interactionTarget?.type==='offroad-vehicle') adventureInteractButton.textContent=isDrivingOffroad?'F：オフロード車から降りる':'F：オフロード車に乗る（燃料 '+Math.floor(vehicleFuel)+'）';
                 else if(interactionTarget?.type==='part') adventureInteractButton.textContent='F：通信部品を回収';
                 else if(interactionTarget?.type==='console') adventureInteractButton.textContent='F：通信設備を修理';
                 adventureBeaconMeshes.forEach((beacon,index) => {
