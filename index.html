@@ -459,6 +459,11 @@
         }
 
         #stamina-hud { position:fixed; left:18px; bottom:18px; z-index:100; width:190px; color:#fff; font:700 13px sans-serif; text-shadow:0 1px 3px #000; pointer-events:none; }
+        #vehicle-fuel-hud { position:fixed; left:18px; top:190px; z-index:2147483646; display:none; width:190px; box-sizing:border-box; padding:9px 11px; border:2px solid rgba(255,225,150,.9); border-radius:10px; background:rgba(8,14,18,.9); color:#fff; font:800 13px sans-serif; text-shadow:0 1px 3px #000; box-shadow:0 3px 12px rgba(0,0,0,.55); pointer-events:none; }
+        #vehicle-fuel-row { display:flex; justify-content:space-between; gap:8px; margin-bottom:6px; }
+        #vehicle-fuel-bar-bg { height:11px; overflow:hidden; border:1px solid rgba(255,255,255,.65); border-radius:8px; background:rgba(0,0,0,.75); }
+        #vehicle-fuel-bar-fill { width:100%; height:100%; background:linear-gradient(90deg,#27c76f,#b5e85a); transition:width .15s linear; }
+        @media(max-width:600px) { #vehicle-fuel-hud { top:190px; left:14px; width:174px; padding:8px 9px; font-size:12px; } }
         #stamina-bar-bg { height:10px; margin-top:5px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.7); border-radius:8px; overflow:hidden; }
         #stamina-bar-fill { width:100%; height:100%; background:linear-gradient(90deg,#38d878,#a4f36b); }
         #controls-guide {
@@ -1189,6 +1194,7 @@
     </style>
 </head>
 <body>
+    <div id="vehicle-fuel-hud"><div id="vehicle-fuel-row"><span>車両燃料</span><span id="vehicle-fuel-value">100 / 100</span></div><div id="vehicle-fuel-bar-bg"><div id="vehicle-fuel-bar-fill"></div></div></div>
     <div id="stamina-hud">STAMINA <span id="stamina-value">100</span>%<div id="stamina-bar-bg"><div id="stamina-bar-fill"></div></div></div>
 
     <div id="start-screen">
@@ -1538,6 +1544,8 @@
         renderer.domElement.id = 'game-canvas';
         renderer.domElement.style.cssText = 'position:fixed;inset:0;display:block;width:100%;height:100%;';
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 1.25));
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.16;
         renderer.setSize(initialSize.width, initialSize.height, false);
         document.body.appendChild(renderer.domElement);
         // ポーズボタンはUIレイヤーの重なり順に影響されないようbody直下へ移動
@@ -1554,9 +1562,11 @@
         healthHud.style.setProperty('display', 'none', 'important');
         healthHud.style.cssText += ';position:fixed!important;visibility:visible!important;opacity:1!important;z-index:2147483647!important;left:clamp(150px,13vw,200px)!important;right:auto!important;top:auto!important;bottom:58px!important;transform:none!important;width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important;min-width:0!important;padding:5px 8px 6px!important;border-width:1px!important;border-radius:7px!important;pointer-events:none!important;';
         
-        const light = new THREE.HemisphereLight(0xe8e1d1, 0x69634e, 1.65);
+        const light = new THREE.HemisphereLight(0xf4f1e8, 0x85816d, 2.05);
         scene.add(light);
-        const worldSun = new THREE.DirectionalLight(0xffdfb0, 1.15);
+        const fillLight = new THREE.AmbientLight(0xffffff, 0.28);
+        scene.add(fillLight);
+        const worldSun = new THREE.DirectionalLight(0xffedcf, 1.4);
         worldSun.position.set(-260, 420, 180);
         scene.add(worldSun);
 
@@ -2722,6 +2732,16 @@
         let isDrivingOffroad=false;
         let vehicleFuel=100;
         const MAX_VEHICLE_FUEL=100;
+        const vehicleFuelValue=document.getElementById('vehicle-fuel-value');
+        const vehicleFuelBar=document.getElementById('vehicle-fuel-bar-fill');
+        const vehicleFuelHud=document.getElementById('vehicle-fuel-hud');
+        function updateVehicleFuelHud(){
+            const fuel=Math.max(0,Math.min(MAX_VEHICLE_FUEL,vehicleFuel));
+            vehicleFuelValue.textContent=Math.floor(fuel)+' / '+MAX_VEHICLE_FUEL;
+            vehicleFuelBar.style.width=fuel+'%';
+            vehicleFuelBar.style.background=fuel>35?'linear-gradient(90deg,#27c76f,#b5e85a)':fuel>15?'linear-gradient(90deg,#e6a323,#ffe16a)':'linear-gradient(90deg,#df3e35,#ff8a55)';
+            vehicleFuelHud.style.display=(gameStarted&&adventureMode)?'block':'none';
+        }
         function createOffroadVehicle(){
             const g=new THREE.Group();
             const bodyMat=new THREE.MeshStandardMaterial({color:0x596b42,metalness:0.25,roughness:0.8});
@@ -6856,6 +6876,7 @@
                 healPrompt.style.display = 'none';
                 healPrompt.disabled = false;
             }
+            updateVehicleFuelHud();
             aliveHudUpdateTimer += delta;
             if (aliveHudUpdateTimer >= 0.15) {
                 updateAliveHud();
