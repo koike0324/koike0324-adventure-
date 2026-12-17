@@ -3084,6 +3084,21 @@
         const creditPickupCoreMaterial=new THREE.MeshStandardMaterial({color:0xfff2ad,emissive:0xffb300,emissiveIntensity:1.1});
         const creditPickupGeometry=new THREE.CylinderGeometry(0.48,0.48,0.13,12);
         const creditCoreGeometry=new THREE.SphereGeometry(0.19,10,8);
+        function dropEnemyCredits(dummy){
+            if(!dummy || dummy.creditDropCreated || trainingMode || onlineBattleActive) return;
+            dummy.creditDropCreated=true;
+            const value=75+Math.floor(Math.random()*4)*25;
+            const group=new THREE.Group();
+            const coin=new THREE.Mesh(creditPickupGeometry,creditPickupMaterial);
+            coin.rotation.x=Math.PI/2; coin.castShadow=true; group.add(coin);
+            const core=new THREE.Mesh(creditCoreGeometry,creditPickupCoreMaterial);
+            core.position.y=0.23; group.add(core);
+            const x=dummy.group.position.x,z=dummy.group.position.z;
+            const groundY=getGroundHeightAt(x,z);
+            group.position.set(x,groundY+0.85,z);
+            group.userData={value,phase:Math.random()*Math.PI*2,baseY:groundY+0.85};
+            scene.add(group); creditPickups.push(group);
+        }
         function createCreditPickups(){
             if(creditPickups.length)return;
             // マップ全域を対象にし、建物や壁の中を避けて配置する
@@ -3098,7 +3113,7 @@
                 core.position.y=0.23;
                 group.add(core);
                 group.position.set(pos.x,0.85,pos.z);
-                group.userData={value:100+Math.floor(Math.random()*4)*50,phase:Math.random()*Math.PI*2};
+                group.userData={value:100+Math.floor(Math.random()*4)*50,phase:Math.random()*Math.PI*2,baseY:0.85};
                 scene.add(group);
                 creditPickups.push(group);
             }
@@ -3107,7 +3122,7 @@
             for(let i=creditPickups.length-1;i>=0;i--){
                 const pickup=creditPickups[i];
                 pickup.rotation.y+=delta*1.6;
-                pickup.position.y=0.85+Math.sin(performance.now()*0.002+pickup.userData.phase)*0.12;
+                pickup.position.y=(pickup.userData.baseY??0.85)+Math.sin(performance.now()*0.002+pickup.userData.phase)*0.12;
                 const dx=playerPos.x-pickup.position.x;
                 const dz=playerPos.z-pickup.position.z;
                 if(dx*dx+dz*dz<2.8*2.8){
@@ -4216,7 +4231,7 @@
                     dummy.hitFlashTimer=dummy.hitFlashDuration;
                     dummy.reactionTimer=1.2;
                     damagedDummies.set(dummy,(damagedDummies.get(dummy)||0)+weapons.knife.damage);
-                    if(dummy.health<=0){dummy.isAlive=false;dummy.respawnTimer=Infinity;dummy.group.visible=false;}
+                    if(dummy.health<=0){dropEnemyCredits(dummy);dummy.isAlive=false;dummy.respawnTimer=Infinity;dummy.group.visible=false;}
                 }
             }
         }
@@ -4413,6 +4428,7 @@
             for (const [dummy, totalDamage] of damagedDummies) {
                 showDamageIndicator(totalDamage, window.innerWidth / 2, window.innerHeight / 2 - 50);
                 if (dummy.health <= 0 && dummy.isAlive) {
+                    dropEnemyCredits(dummy);
                     dummy.isAlive = false;
                     dummy.respawnTimer = roundModeActive ? Infinity : 3.0;
                     dummy.group.visible = false;
@@ -4990,6 +5006,7 @@
                                     targetDummy.health = Math.max(0, targetDummy.health - dealtDamage);
                                     targetDummy.hitFlashTimer = targetDummy.hitFlashDuration;
                                     if (targetDummy.health <= 0) {
+                                        dropEnemyCredits(targetDummy);
                                         targetDummy.isAlive = false;
                                         targetDummy.respawnTimer = Infinity;
                                         targetDummy.group.visible = false;
@@ -5962,7 +5979,7 @@
                         if (d.group.position.distanceTo(landing) <= 5.5) {
                             d.health -= 40;
                             d.hitFlashTimer = d.hitFlashDuration;
-                            if (d.health <= 0) { d.isAlive=false; d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
+                            if (d.health <= 0) { dropEnemyCredits(d); d.isAlive=false; d.respawnTimer=roundModeActive?Infinity:3; d.group.visible=false; }
                         }
                     }
                     for (const [id, avatar] of remoteAvatars) {
@@ -6546,7 +6563,7 @@
                         target.health=Math.max(0,target.health-12);
                         target.hitFlashTimer=target.hitFlashDuration;
                         ariaAttackTimer=1.8;
-                        if(target.health<=0){target.isAlive=false;target.respawnTimer=Infinity;target.group.visible=false;}
+                        if(target.health<=0){dropEnemyCredits(target);target.isAlive=false;target.respawnTimer=Infinity;target.group.visible=false;}
                         showRoleSkillNotice('アリアが敵を援護攻撃！');
                     }
                 } else {
