@@ -1313,6 +1313,13 @@
     </section>
     <section id="battle-travel-loading" role="status" aria-live="polite">
         <div id="battle-travel-card"><div class="battle-travel-spinner"></div><h2 id="battle-travel-title">ミッションエリアへ移動中</h2><p id="battle-travel-area">エリアを読み込んでいます…</p><div class="battle-travel-progress"><span></span></div><small>しばらくお待ちください</small></div>
+        <div id="battle-clear-card" style="display:none;width:min(460px,100%);box-sizing:border-box;padding:34px 24px;border:2px solid #f2d36b;border-radius:18px;background:linear-gradient(145deg,#263b35,#101c20);box-shadow:0 18px 70px #000c;text-align:center">
+            <div style="font-size:58px;line-height:1.2;color:#8df0a5;text-shadow:0 0 24px #48d879">✓</div>
+            <h2 style="font-size:clamp(30px,7vw,46px);letter-spacing:2px;margin:12px 0;color:#ffe58a">MISSION CLEAR!</h2>
+            <p style="font-size:19px;margin:8px 0;color:#fff">ミッション達成！</p>
+            <p id="battle-clear-reward" style="font-size:17px;color:#a9f5bd;margin:12px 0 0">報酬を獲得！</p>
+            <small style="display:block;margin-top:22px;color:#c8d7d0">まもなくホープの拠点へ戻ります…</small>
+        </div>
     </section>
     <section id="adventure-tutorial" role="dialog" aria-labelledby="adventure-tutorial-title" aria-live="polite">
         <p id="adventure-tutorial-progress">チュートリアル 1 / 5</p>
@@ -2674,7 +2681,7 @@
             if(battleEventState!=='active')return;
             battleEventState='returning';
             credits+=battleEventReward;
-            // ミッション敵を片付け、拠点へ戻るまでNPCを非表示にする。
+            // ミッション敵を片付け、クリア画面を表示してから拠点へ戻る。
             const missionEnemies=dummies.filter(dummy=>dummy.isBattleEventEnemy);
             missionEnemies.forEach(enemy=>{scene.remove(enemy.group);});
             for(let i=dummies.length-1;i>=0;i--){
@@ -2684,29 +2691,40 @@
             clearInputState();
             if(document.pointerLockElement)document.exitPointerLock();
             const loading=document.getElementById('battle-travel-loading');
+            const travelCard=document.getElementById('battle-travel-card');
+            const clearCard=document.getElementById('battle-clear-card');
+            const clearReward=document.getElementById('battle-clear-reward');
             const loadingTitle=document.getElementById('battle-travel-title');
             const loadingArea=document.getElementById('battle-travel-area');
-            if(loadingTitle)loadingTitle.textContent='ホープの拠点へ帰還中';
-            if(loadingArea)loadingArea.textContent='ガロのいる拠点に戻っています…';
+            if(travelCard)travelCard.style.display='none';
+            if(clearCard)clearCard.style.display='block';
+            if(clearReward)clearReward.textContent='報酬 '+battleEventReward+' クレジットを獲得！';
             if(loading)loading.style.display='flex';
             explorationNPCs.forEach(npc=>{npc.visible=false;});
             adventureInteractButton.style.display='none';
+            // クリア表示を3秒間見せてから、帰還演出に切り替える。
             window.setTimeout(()=>{
-                const returnX=-3,returnZ=-10;
-                playerEyeHeight=STANDING_EYE_HEIGHT;
-                playerPos.set(returnX,getGroundHeightAt(returnX,returnZ)+STANDING_EYE_HEIGHT,returnZ);
-                velocityY=0;horizontalVelocity.set(0,0,0);moveF=0;moveR=0;
-                isGrounded=true;crouchInputHeld=false;slideTimer=0;
-                clearInputState();
-                updateCameraView();
-                battleEventState='complete';
-                if(loading)loading.style.display='none';
-                isPaused=false;
-                showRoleSkillNotice('戦闘ミッション達成！報酬 '+battleEventReward+' クレジットを獲得した。ガロの前に戻ってきたよ。');
-                if(selectedControlMode==='pc'&&document.body.requestPointerLock){
-                    renderer.domElement.focus?.();document.body.requestPointerLock();
-                }
-            },1800);
+                if(clearCard)clearCard.style.display='none';
+                if(travelCard)travelCard.style.display='block';
+                if(loadingTitle)loadingTitle.textContent='ホープの拠点へ帰還中';
+                if(loadingArea)loadingArea.textContent='ガロのいる拠点に戻っています…';
+                window.setTimeout(()=>{
+                    const returnX=-3,returnZ=-10;
+                    playerEyeHeight=STANDING_EYE_HEIGHT;
+                    playerPos.set(returnX,getGroundHeightAt(returnX,returnZ)+STANDING_EYE_HEIGHT,returnZ);
+                    velocityY=0;horizontalVelocity.set(0,0,0);moveF=0;moveR=0;
+                    isGrounded=true;crouchInputHeld=false;slideTimer=0;
+                    clearInputState();
+                    updateCameraView();
+                    battleEventState='complete';
+                    if(loading)loading.style.display='none';
+                    isPaused=false;
+                    showRoleSkillNotice('戦闘ミッション達成！報酬 '+battleEventReward+' クレジットを獲得した。ガロの前に戻ってきたよ。');
+                    if(selectedControlMode==='pc'&&document.body.requestPointerLock){
+                        renderer.domElement.focus?.();document.body.requestPointerLock();
+                    }
+                },1800);
+            },3000);
         }
         function startBattleEvent(missionId=selectedBattleMission){
             if(battleEventState==='active')return;
