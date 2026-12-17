@@ -6535,8 +6535,14 @@
 
         function updateCameraView(){
             camera.position.copy(playerPos);
-            if(isDrivingOffroad){camera.position.x-=Math.sin(yaw)*1.35;camera.position.z-=Math.cos(yaw)*1.35;camera.position.y+=0.28;}
+            if(isDrivingOffroad){
+                // 車体の後方・上方から車両全体を見渡すTPSカメラ
+                camera.position.x+=Math.sin(yaw)*5.8;
+                camera.position.z+=Math.cos(yaw)*5.8;
+                camera.position.y+=2.15;
+            }
             camera.quaternion.setFromEuler(new THREE.Euler(pitch,yaw,0,'YXZ'));
+            if(typeof gunGroup!=='undefined') gunGroup.visible=!isDrivingOffroad&&!(isAiming&&currentWeapon==='sniper');
         }
 
         let minimapUpdateTimer = 0;
