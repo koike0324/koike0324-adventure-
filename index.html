@@ -1142,6 +1142,16 @@
         #stamina-hud { left:clamp(150px,13vw,200px)!important; right:auto!important; width:min(190px,calc(100vw - clamp(150px,13vw,200px) - 12px))!important; }
         #ammo-display { position:fixed!important; left:clamp(150px,13vw,200px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
         #weapon-display { position:fixed!important; left:clamp(226px,calc(13vw + 76px),276px)!important; right:auto!important; top:auto!important; bottom:105px!important; z-index:2147483646!important; padding:3px 8px!important; border:1px solid rgba(255,255,255,.55)!important; border-radius:6px!important; background:rgba(5,12,20,.82)!important; color:#fff!important; font-size:13px!important; line-height:1.2!important; text-shadow:0 1px 2px #000!important; }
+        #battle-travel-loading{display:none;position:fixed;inset:0;z-index:2147483647;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:radial-gradient(ellipse at center,#172d40 0%,#050a11 75%);color:#fff;text-align:center;pointer-events:auto}
+        #battle-travel-card{width:min(420px,100%);padding:28px 22px;border:1px solid rgba(111,211,255,.55);border-radius:14px;background:rgba(8,18,29,.94);box-shadow:0 18px 60px #000b}
+        .battle-travel-spinner{width:42px;height:42px;margin:0 auto 18px;border:4px solid rgba(255,255,255,.18);border-top-color:#68d9ff;border-radius:50%;animation:battleTravelSpin .8s linear infinite}
+        @keyframes battleTravelSpin{to{transform:rotate(360deg)}}
+        #battle-travel-title{font-size:21px;margin:0 0 10px}
+        #battle-travel-area{color:#a9dff4;margin:0 0 18px}
+        .battle-travel-progress{height:6px;border-radius:8px;overflow:hidden;background:#263746;margin-bottom:12px}
+        .battle-travel-progress span{display:block;width:35%;height:100%;background:#69d8ff;border-radius:8px;animation:battleTravelProgress 1.8s ease-in-out forwards}
+        @keyframes battleTravelProgress{from{width:5%}to{width:100%}}
+        #battle-travel-card small{color:#9aabb8}
         #battle-mission-overlay{display:none;position:fixed;inset:0;z-index:2147483646;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.78);pointer-events:auto;color:#fff}
         #battle-mission-panel{width:min(560px,100%);max-height:88vh;overflow-y:auto;box-sizing:border-box;padding:22px;border:1px solid rgba(111,211,255,.65);border-radius:14px;background:linear-gradient(145deg,#172635,#0b121c);box-shadow:0 18px 60px #000a}
         #battle-mission-panel h2{margin:4px 0 8px;font-size:23px}
@@ -1300,6 +1310,9 @@
                 <button id="battle-mission-start" type="button">このミッションを受注</button>
             </div>
         </div>
+    </section>
+    <section id="battle-travel-loading" role="status" aria-live="polite">
+        <div id="battle-travel-card"><div class="battle-travel-spinner"></div><h2 id="battle-travel-title">ミッションエリアへ移動中</h2><p id="battle-travel-area">エリアを読み込んでいます…</p><div class="battle-travel-progress"><span></span></div><small>しばらくお待ちください</small></div>
     </section>
     <section id="adventure-tutorial" role="dialog" aria-labelledby="adventure-tutorial-title" aria-live="polite">
         <p id="adventure-tutorial-progress">チュートリアル 1 / 5</p>
@@ -2618,9 +2631,9 @@
         let battleEventReward=500;
         let selectedBattleMission='patrol';
         const battleMissions=[
-            {id:'patrol',name:'平原の巡回警備',rank:'初級',description:'平原の巡回ルートにいる敵を3人倒す。',count:3,reward:500,points:[[-48,112],[-40,120],[-34,110]]},
-            {id:'supply',name:'補給路の確保',rank:'中級',description:'補給路付近に集まった敵を4人倒す。',count:4,reward:800,points:[[-62,96],[-54,104],[-46,96],[-38,104]]},
-            {id:'stronghold',name:'廃拠点の制圧',rank:'上級',description:'廃拠点周辺の敵を5人倒す。',count:5,reward:1200,points:[[-70,126],[-62,134],[-54,126],[-46,134],[-38,126]]}
+            {id:'patrol',name:'平原の巡回警備',rank:'初級',description:'平原の巡回ルートにいる敵を3人倒す。',area:'平原・東側の巡回路',playerStart:{x:-58,z:102},count:3,reward:500,points:[[-48,112],[-40,120],[-34,110]]},
+            {id:'supply',name:'補給路の確保',rank:'中級',description:'補給路付近に集まった敵を4人倒す。',area:'平原・南の補給路',playerStart:{x:-82,z:82},count:4,reward:800,points:[[-62,96],[-54,104],[-46,96],[-38,104]]},
+            {id:'stronghold',name:'廃拠点の制圧',rank:'上級',description:'廃拠点周辺の敵を5人倒す。',area:'平原・北の廃拠点',playerStart:{x:-80,z:145},count:5,reward:1200,points:[[-70,126],[-62,134],[-54,126],[-46,134],[-38,126]]}
         ];
         const battleMissionOverlay=document.getElementById('battle-mission-overlay');
         const battleMissionList=document.getElementById('battle-mission-list');
@@ -2628,7 +2641,7 @@
             if(!battleMissionList)return;
             battleMissionList.innerHTML=battleMissions.map(m=>{
                 const selected=m.id===selectedBattleMission;
-                return '<button type="button" class="battle-mission-option'+(selected?' selected':'')+'" data-mission="'+m.id+'" aria-pressed="'+selected+'"><strong>'+m.name+'</strong><span>'+m.rank+' ・ 敵 '+m.count+'人 ・ 報酬 '+m.reward+' CR</span><small>'+m.description+'</small></button>';
+                return '<button type="button" class="battle-mission-option'+(selected?' selected':'')+'" data-mission="'+m.id+'" aria-pressed="'+selected+'"><strong>'+m.name+'</strong><span>'+m.rank+' ・ '+m.area+' ・ 敵 '+m.count+'人 ・ 報酬 '+m.reward+' CR</span><small>'+m.description+'</small></button>';
             }).join('');
             battleMissionList.querySelectorAll('[data-mission]').forEach(button=>button.addEventListener('click',()=>{
                 selectedBattleMission=button.dataset.mission;renderBattleMissions();
@@ -2643,13 +2656,9 @@
             renderBattleMissions();
             if(battleMissionOverlay)battleMissionOverlay.style.display='flex';
         }
-        function startBattleEvent(missionId=selectedBattleMission){
-            if(battleEventState==='active')return;
-            const mission=battleMissions.find(m=>m.id===missionId)||battleMissions[0];
-            selectedBattleMission=mission.id;
+        function deployBattleMissionEnemies(mission){
             battleEventReward=mission.reward;
             battleEventState='active';
-            if(battleMissionOverlay)battleMissionOverlay.style.display='none';
             mission.points.forEach((pos,index)=>{
                 const enemy=createDummy(pos[0],pos[1]);
                 enemy.aiSlot=160+index; configureCpuLoadout(enemy);
@@ -2660,6 +2669,35 @@
                 dummies.push(enemy);
             });
             showRoleSkillNotice('ガロ「'+mission.name+'を開始する！敵 '+mission.count+' 人を倒してくれ！」');
+        }
+        function startBattleEvent(missionId=selectedBattleMission){
+            if(battleEventState==='active')return;
+            const mission=battleMissions.find(m=>m.id===missionId)||battleMissions[0];
+            selectedBattleMission=mission.id;
+            if(battleMissionOverlay)battleMissionOverlay.style.display='none';
+            isPaused=true;
+            clearInputState();
+            if(document.pointerLockElement)document.exitPointerLock();
+            const loading=document.getElementById('battle-travel-loading');
+            const loadingTitle=document.getElementById('battle-travel-title');
+            const loadingArea=document.getElementById('battle-travel-area');
+            if(loadingTitle)loadingTitle.textContent=mission.name+' へ移動中';
+            if(loadingArea)loadingArea.textContent=mission.area+' に向かっています…';
+            if(loading)loading.style.display='flex';
+            window.setTimeout(()=>{
+                playerEyeHeight=STANDING_EYE_HEIGHT;
+                playerPos.set(mission.playerStart.x,getGroundHeightAt(mission.playerStart.x,mission.playerStart.z)+STANDING_EYE_HEIGHT,mission.playerStart.z);
+                velocityY=0; horizontalVelocity.set(0,0,0); moveF=0; moveR=0;
+                isGrounded=true; crouchInputHeld=false; slideTimer=0;
+                clearInputState();
+                updateCameraView();
+                if(loading)loading.style.display='none';
+                isPaused=false;
+                deployBattleMissionEnemies(mission);
+                if(selectedControlMode==='pc'&&document.body.requestPointerLock){
+                    renderer.domElement.focus?.();document.body.requestPointerLock();
+                }
+            },1800);
         }
         document.getElementById('battle-mission-start')?.addEventListener('click',()=>startBattleEvent(selectedBattleMission));
         document.getElementById('battle-mission-close')?.addEventListener('click',()=>{if(battleMissionOverlay)battleMissionOverlay.style.display='none';});
