@@ -5887,14 +5887,6 @@
                 controlStatus.textContent = selectedControlMode === 'pc'
                     ? '選択中：パソコンで操作（WASD・マウス）'
                     : '選択中：タブレットで操作（画面上のボタン）';
-                // 「はじめる」ボタンをなくし、操作端末を選んだらセーブファイル選択へ進む。
-                if (selectedGameMode === 'adventure') {
-                    const fileOverlay = document.getElementById('start-file-overlay');
-                    if (fileOverlay) {
-                        refreshStartFileOptions();
-                        fileOverlay.style.display = 'flex';
-                    }
-                }
             });
         });
         const roleDefinitions = {
@@ -6209,7 +6201,7 @@
                 const isAdventure = selectedGameMode === 'adventure';
                 combatModeStep.hidden = isTraining || isOnline || isAdventure;
                 roleStep.hidden = !isTraining;
-                startButton.hidden = true; // 開始ボタンは画面に表示せず、モード選択やファイル選択から内部的に開始する
+                startButton.hidden = false; // 「冒険を始める」ボタンを表示する
                 startBackButton.hidden = isOnline;
                 if (isOnline) {
                     modeStatus.textContent = 'オンライン戦：ルームコードまたは自動マッチングで参加';
